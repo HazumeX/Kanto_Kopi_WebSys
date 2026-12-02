@@ -30,7 +30,7 @@
     {% endif %}
 
     <div class="table-wrap">
-        <table class="styled-table table-dark">
+        <table class="styled-table table-dark cart-table">
             <thead>
                 <tr>
                     <th>Item</th>
@@ -43,7 +43,7 @@
             <tbody>
                 {% for line in lines %}
                 <tr>
-                    <td>
+                    <td class="cart-cell-item">
                         <div class="item-cell">
                             <img src="{{ line.product.image_url }}" alt="{{ line.product.name }}" class="thumb" style="background:#262626;">
                             <div>
@@ -54,8 +54,8 @@
                             </div>
                         </div>
                     </td>
-                    <td class="mono">{{ line.product.price|peso }}</td>
-                    <td>
+                    <td class="mono cart-cell-price">{{ line.product.price|peso }}</td>
+                    <td class="cart-cell-qty">
                         <form action="{% url 'cart_update' line.product.pk %}" method="post" data-cart-qty>
                             {% csrf_token %}
                             <div class="qty-stepper qty-stepper-dark">
@@ -65,8 +65,8 @@
                             </div>
                         </form>
                     </td>
-                    <td class="text-right mono" data-line-subtotal style="font-weight:700;color:#81b29a;">{{ line.subtotal|peso }}</td>
-                    <td class="text-right">
+                    <td class="text-right mono cart-cell-sub" data-line-subtotal style="font-weight:700;color:#81b29a;">{{ line.subtotal|peso }}</td>
+                    <td class="text-right cart-cell-act">
                         <form action="{% url 'cart_remove' line.product.pk %}" method="post" style="display:inline;">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-soft-danger btn-sm">Remove</button>

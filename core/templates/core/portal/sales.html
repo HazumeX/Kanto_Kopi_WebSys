@@ -87,7 +87,7 @@
             <div class="panel-sub">Completed orders in the current active monthly cycle</div>
         </div>
         <form method="get" class="filter-bar">
-            <input type="search" name="q" value="{{ q }}" class="input" placeholder="Search customer, code, item…">
+            <input type="search" name="q" value="{{ q }}" class="input" placeholder="Search customer, code, ref #, item…">
             <select name="source" class="input" onchange="this.form.submit()">
                 <option value="">All sources</option>
                 {% for value, label in sources %}
@@ -129,8 +129,15 @@
                         {% endfor %}
                     </td>
                     <td>
-                        <span class="badge badge-cream">{{ o.get_source_display }}</span>
-                        {% if o.payment_method %}<span class="badge badge-sage">{{ o.get_payment_method_display }}</span>{% endif %}
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                            <span class="badge badge-cream">{{ o.get_source_display }}</span>
+                            {% if o.payment_method %}<span class="badge badge-sage">{{ o.payment_label }}</span>{% endif %}
+                        </div>
+                        {% if o.payment_reference %}
+                        <div class="mono" style="font-size:11.5px;color:#2d5a43;font-weight:700;margin-top:4px;">
+                            Ref: {{ o.payment_reference }}
+                        </div>
+                        {% endif %}
                     </td>
                     <td class="muted">{{ o.completed_at|date:"M d, Y h:i A" }}</td>
                     <td class="text-right mono"><strong>{{ o.total_amount|peso }}</strong></td>

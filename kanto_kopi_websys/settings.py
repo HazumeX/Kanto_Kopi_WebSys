@@ -5,6 +5,7 @@ Values that differ between machines (secret key, debug flag, allowed hosts)
 can be overridden with environment variables so the same settings file works
 for local development and deployment.
 """
+import importlib.util
 import os
 from pathlib import Path
 
@@ -20,11 +21,37 @@ def env_bool(name, default=False):
 # --- Security ---------------------------------------------------------------
 SECRET_KEY = os.environ.get(
     'KANTO_SECRET_KEY',
-    'django-insecure-kanto-kopi-websys-dev-only-change-me-in-production',
+    os.environ.get(
+        'SECRET_KEY',
+        'django-insecure-kanto-kopi-websys-dev-only-change-me-in-production',
+    ),
 )
-DEBUG = env_bool('KANTO_DEBUG', True)
-ALLOWED_HOSTS = [h for h in os.environ.get('KANTO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',') if h]
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get('KANTO_CSRF_TRUSTED_ORIGINS', '').split(',') if o]
+DEBUG = env_bool('KANTO_DEBUG', not bool(os.environ.get('RENDER')))
+_default_hosts = '*' if DEBUG else '127.0.0.1,localhost'
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('KANTO_ALLOWED_HOSTS', _default_hosts).split(',') if h.strip()]
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.environ.get('KANTO_CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
+]
+
+# Auto-trust Render & PythonAnywhere hostnames when deployed online
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if _render_host:
+    if _render_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_render_host)
+    _render_origin = f'https://{_render_host}'
+    if _render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)
+
+if os.environ.get('PYTHONANYWHERE_DOMAIN') or os.environ.get('PYTHONANYWHERE_SITE'):
+    if '.pythonanywhere.com' not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append('.pythonanywhere.com')
+    if 'https://*.pythonanywhere.com' not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append('https://*.pythonanywhere.com')
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 # --- Applications -----------------------------------------------------------
@@ -41,10 +68,16 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    *(
+        ['whitenoise.middleware.WhiteNoiseMiddleware']
+        if importlib.util.find_spec('whitenoise')
+        else []
+    ),
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'core.middleware.TabSessionAuthMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -71,12 +104,25 @@ WSGI_APPLICATION = 'kanto_kopi_websys.wsgi.application'
 
 
 # --- Database ---------------------------------------------------------------
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+_database_url = os.environ.get('DATABASE_URL', '').strip()
+if _database_url:
+    import dj_database_url
+
+    DATABASES = {
+        'default': dj_database_url.parse(
+            _database_url,
+            conn_max_age=600,
+            conn_health_checks=True,
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+            'OPTIONS': {'timeout': 20},
+        }
+    }
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -100,8 +146,18 @@ USE_TZ = True
 
 
 # --- Static & media ---------------------------------------------------------
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+if importlib.util.find_spec('whitenoise'):
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        },
+    }
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'

@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: kanto-coffee-websys
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && python manage.py seed_kanto && gunicorn kanto_kopi_websys.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: KANTO_SECRET_KEY
+        generateValue: true
+      - key: KANTO_DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kanto-coffee-db
+          property: connectionString
+
+databases:
+  - name: kanto-coffee-db
+    plan: free
+    region: singapore
+    databaseName: kanto_coffee
+    user: kanto_user

@@ -9,6 +9,7 @@ Sections
 """
 import csv
 import json
+import secrets
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -30,6 +31,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import services
 from .cart import Cart
+from .middleware import TAB_SESSION_KEY, append_tab_param
 from .forms import (CategoryForm, CheckoutForm, DateRangeForm, PaymentForm, ProductForm, ScheduleForm,
                     StockAdjustForm, UserAccountForm)
 from .models import (Category, Order, OrderItem, Product, SalesResetLog, StaffSchedule, StockMovement,
@@ -252,12 +254,10 @@ def receipt(request, code):
 
 
 # =============================================================================
-# 3. Authentication
+# 3. Authentication (Per-Tab Multi-Account Sessions)
 # =============================================================================
 def login_view(request):
-    if request.user.is_authenticated:
-        return redirect('dashboard')
-
+    """Always render the Sign In form so opening /login/ never auto-hijacks another tab's account."""
     error = None
     username = ''
     if request.method == 'POST':
@@ -266,9 +266,20 @@ def login_view(request):
         if user is not None:
             UserProfile.objects.get_or_create(
                 user=user, defaults={'role': UserProfile.Role.ADMIN if user.is_superuser else UserProfile.Role.EMPLOYEE})
-            login(request, user)
+
+            tab_users = dict(request.session.get(TAB_SESSION_KEY) or {})
+            if not tab_users:
+                # Cycle session key only when starting the first authenticated tab
+                request.session.cycle_key()
+            tab_id = secrets.token_hex(6)
+            tab_users[tab_id] = user.pk
+            request.session[TAB_SESSION_KEY] = tab_users
+            request.session.modified = True
+            request.tab_id = tab_id
+            request.user = user
+
             messages.success(request, f'Welcome back, {user.get_full_name() or user.username}!')
-            return redirect(safe_next(request, reverse('dashboard')))
+            return redirect(append_tab_param(safe_next(request, reverse('dashboard')), tab_id))
         error = 'Invalid username or password. Please try again.'
     return render(request, 'core/auth/login.html', {'error': error, 'username': username,
                                                     'next': request.GET.get('next', '')})
@@ -276,7 +287,18 @@ def login_view(request):
 
 @require_POST
 def logout_view(request):
-    logout(request)
+    tab_id = getattr(request, 'tab_id', '')
+    tab_users = dict(request.session.get(TAB_SESSION_KEY) or {})
+    if tab_id and tab_id in tab_users:
+        tab_users.pop(tab_id, None)
+        request.tab_id = ''
+        if tab_users:
+            request.session[TAB_SESSION_KEY] = tab_users
+            request.session.modified = True
+        else:
+            logout(request)
+    else:
+        logout(request)
     messages.info(request, 'You have been signed out.')
     return redirect('login')
 
@@ -344,6 +366,7 @@ def orders_board(request):
     return render(request, 'core/portal/orders.html', {
         'pending': pending, 'confirmed': confirmed, 'closed': closed,
         'latest_id': latest, 'payment_methods': Order.PaymentMethod.choices,
+        'ewallet_providers': Order.EWalletProvider.choices,
         'paid_order': paid_order,
     })
 
@@ -383,13 +406,19 @@ def order_complete(request, pk):
     order = get_object_or_404(Order, pk=pk)
     form = PaymentForm(request.POST)
     if not form.is_valid():
-        messages.error(request, 'Please choose a valid payment method and amount.')
+        first_err = next((errs[0] for errs in form.errors.values() if errs), 'Please enter valid payment details.')
+        messages.error(request, first_err)
         return redirect('orders')
     method = form.cleaned_data['payment_method']
     tendered = form.cleaned_data['amount_tendered']
+    provider = form.cleaned_data['ewallet_provider']
+    reference = form.cleaned_data['payment_reference']
 
     try:
-        completed = services.complete_order(order, request.user, method, tendered)
+        completed = services.complete_order(
+            order, request.user, method, tendered,
+            ewallet_provider=provider, payment_reference=reference,
+        )
     except (services.OrderError, services.StockError) as exc:
         messages.error(request, str(exc))
         return redirect('orders')
@@ -397,6 +426,8 @@ def order_complete(request, pk):
     text = f'Payment received for order {completed.number}. Inventory and sales updated.'
     if completed.change_due:
         text += f' Change due: ₱{completed.change_due:,.2f}'
+    elif completed.payment_reference:
+        text += f' ({completed.payment_label} · Ref: {completed.payment_reference})'
     messages.success(request, text)
     return redirect(f"{reverse('orders')}?paid={completed.code}")
 
@@ -429,13 +460,17 @@ def pos(request):
                 source=Order.Source.COUNTER, complete=True, user=request.user,
                 payment_method=request.POST.get('payment_method') or Order.PaymentMethod.CASH,
                 amount_tendered=to_decimal(request.POST.get('amount_tendered')),
+                ewallet_provider=request.POST.get('ewallet_provider', ''),
+                payment_reference=request.POST.get('payment_reference', ''),
             )
         except (services.StockError, services.OrderError) as exc:
             messages.error(request, str(exc))
             return redirect('pos')
-        text = f'Counter sale {order.number} recorded – {order.total_amount:,.2f} pesos.'
+        text = f'Counter sale {order.number} recorded – ₱{order.total_amount:,.2f}.'
         if order.change_due:
             text += f' Change due: ₱{order.change_due:,.2f}'
+        elif order.payment_reference:
+            text += f' ({order.payment_label} · Ref: {order.payment_reference})'
         messages.success(request, text)
         return redirect(f"{reverse('pos')}?last={order.code}")
 
@@ -450,7 +485,9 @@ def pos(request):
     return render(request, 'core/portal/pos.html', {
         'categories': [c for c in categories if c.products.all()],
         'last_order': last_order, 'recent': recent,
-        'payment_methods': Order.PaymentMethod.choices, 'order_types': Order.OrderType.choices,
+        'payment_methods': Order.PaymentMethod.choices,
+        'ewallet_providers': Order.EWalletProvider.choices,
+        'order_types': Order.OrderType.choices,
     })
 
 
@@ -540,8 +577,11 @@ def sales(request):
     q = request.GET.get('q', '').strip()
     source = request.GET.get('source', '')
     if q:
-        transactions = transactions.filter(Q(customer_name__icontains=q) | Q(code__icontains=q) |
-                                           Q(items__product_name__icontains=q)).distinct()
+        transactions = transactions.filter(
+            Q(customer_name__icontains=q) | Q(code__icontains=q)
+            | Q(payment_reference__icontains=q) | Q(ewallet_provider__icontains=q)
+            | Q(items__product_name__icontains=q)
+        ).distinct()
     if source in Order.Source.values:
         transactions = transactions.filter(source=source)
     page = Paginator(transactions, 20).get_page(request.GET.get('page'))
@@ -579,13 +619,14 @@ def sales_export(request):
     response.write('\ufeff')  # BOM so Excel opens ₱ / UTF-8 correctly
     writer = csv.writer(response)
     writer.writerow(['Order #', 'Code', 'Completed', 'Customer', 'Source', 'Type', 'Items',
-                     'Payment', 'Total', 'Tendered', 'Change', 'Handled by'])
+                     'Payment', 'E-Wallet', 'Reference #', 'Total', 'Tendered', 'Change', 'Handled by'])
     for o in qs:
         writer.writerow([
             o.number, o.code, timezone.localtime(o.completed_at).strftime('%Y-%m-%d %H:%M') if o.completed_at else '',
             o.customer_name, o.get_source_display(), o.get_order_type_display(),
             '; '.join(f'{i.quantity}x {i.product_name}' for i in o.items.all()),
-            o.get_payment_method_display(), f'{o.total_amount:.2f}',
+            o.get_payment_method_display(), o.get_ewallet_provider_display(), o.payment_reference,
+            f'{o.total_amount:.2f}',
             f'{o.amount_tendered:.2f}' if o.amount_tendered is not None else '',
             f'{o.change_due:.2f}' if o.change_due is not None else '',
             (o.handled_by.get_full_name() or o.handled_by.username) if o.handled_by else '',

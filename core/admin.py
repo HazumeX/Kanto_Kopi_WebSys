@@ -34,9 +34,10 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('number', 'code', 'customer_name', 'source', 'status', 'total_amount', 'payment_method', 'created_at')
-    list_filter = ('status', 'source', 'order_type', 'payment_method', 'created_at')
-    search_fields = ('code', 'customer_name')
+    list_display = ('number', 'code', 'customer_name', 'source', 'status', 'total_amount',
+                    'payment_method', 'ewallet_provider', 'payment_reference', 'created_at')
+    list_filter = ('status', 'source', 'order_type', 'payment_method', 'ewallet_provider', 'created_at')
+    search_fields = ('code', 'customer_name', 'payment_reference')
     readonly_fields = ('code', 'created_at', 'updated_at', 'confirmed_at', 'completed_at')
     inlines = [OrderItemInline]
 

@@ -162,8 +162,18 @@ class Order(models.Model):
 
     class PaymentMethod(models.TextChoices):
         CASH = 'CASH', 'Cash'
-        GCASH = 'GCASH', 'GCash'
+        EWALLET = 'EWALLET', 'E-Wallet'
         CARD = 'CARD', 'Card'
+
+    class EWalletProvider(models.TextChoices):
+        GCASH = 'GCASH', 'GCash'
+        MAYA = 'MAYA', 'Maya'
+        GOTYME = 'GOTYME', 'GoTyme Bank'
+        SEABANK = 'SEABANK', 'SeaBank'
+        SHOPEEPAY = 'SHOPEEPAY', 'ShopeePay'
+        GRABPAY = 'GRABPAY', 'GrabPay'
+        COINS = 'COINS', 'Coins.ph'
+        PALAWANPAY = 'PALAWANPAY', 'PalawanPay'
 
     code = models.CharField(max_length=12, unique=True, editable=False)
     customer_name = models.CharField(max_length=100, default='Walk-in Customer')
@@ -173,6 +183,8 @@ class Order(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     payment_method = models.CharField(max_length=10, choices=PaymentMethod.choices, blank=True)
+    ewallet_provider = models.CharField(max_length=20, choices=EWalletProvider.choices, blank=True)
+    payment_reference = models.CharField(max_length=60, blank=True, help_text='E-wallet transaction reference number')
     amount_tendered = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     handled_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='handled_orders')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -204,6 +216,14 @@ class Order(models.Model):
         if self.amount_tendered is None:
             return None
         return max(self.amount_tendered - self.total_amount, 0)
+
+    @property
+    def payment_label(self):
+        if self.payment_method == self.PaymentMethod.EWALLET:
+            if self.ewallet_provider:
+                return f'E-Wallet ({self.get_ewallet_provider_display()})'
+            return 'E-Wallet'
+        return self.get_payment_method_display() or '—'
 
     @property
     def item_count(self):

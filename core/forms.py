@@ -196,6 +196,24 @@ class CheckoutForm(StyledFormMixin, forms.Form):
 class PaymentForm(forms.Form):
     payment_method = forms.ChoiceField(choices=Order.PaymentMethod.choices, initial=Order.PaymentMethod.CASH)
     amount_tendered = forms.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False)
+    ewallet_provider = forms.ChoiceField(choices=[('', 'Select e-wallet…'), *Order.EWalletProvider.choices], required=False)
+    payment_reference = forms.CharField(max_length=60, required=False)
+
+    def clean(self):
+        cleaned = super().clean()
+        method = cleaned.get('payment_method')
+        if method == Order.PaymentMethod.EWALLET:
+            if not cleaned.get('ewallet_provider'):
+                self.add_error('ewallet_provider', 'Please select an e-wallet provider.')
+            ref = (cleaned.get('payment_reference') or '').strip()
+            if not ref:
+                self.add_error('payment_reference', 'Please enter the e-wallet reference number.')
+            cleaned['payment_reference'] = ref
+            cleaned['amount_tendered'] = None
+        else:
+            cleaned['ewallet_provider'] = ''
+            cleaned['payment_reference'] = ''
+        return cleaned
 
 
 class DateRangeForm(forms.Form):

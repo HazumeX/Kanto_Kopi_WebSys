@@ -165,7 +165,12 @@
                     <tr>
                         <td><strong>{{ o.number }}</strong></td>
                         <td>{{ o.customer_name }}</td>
-                        <td class="muted">{{ o.get_payment_method_display|default:"—" }}</td>
+                        <td>
+                            <div class="muted">{{ o.payment_label }}</div>
+                            {% if o.payment_reference %}
+                            <div class="mono" style="font-size:11px;color:#2d5a43;font-weight:700;">Ref: {{ o.payment_reference }}</div>
+                            {% endif %}
+                        </td>
                         <td>
                             <span class="badge {% if o.status == 'Completed' %}badge-sage{% else %}badge-danger{% endif %}">{{ o.status }}</span>
                         </td>
@@ -232,6 +237,23 @@
                     <div id="payChange" class="mono" style="font-size:14px;font-weight:700;"></div>
                 </div>
 
+                <div id="payEwalletBox" style="display:none;flex-direction:column;gap:12px;">
+                    <div class="field">
+                        <label for="payEwalletProvider">Select E-Wallet</label>
+                        <select name="ewallet_provider" id="payEwalletProvider" class="input">
+                            <option value="">Choose Philippine e-wallet…</option>
+                            {% for value, label in ewallet_providers %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="payReference">Reference Number</label>
+                        <input type="text" name="payment_reference" id="payReference" class="input mono"
+                               maxlength="60" placeholder="e.g. 9012 3456 7890">
+                    </div>
+                </div>
+
                 <button type="submit" class="btn btn-sage btn-lg btn-block">
                     {% icon 'check' 16 %} Complete Payment &amp; Deduct Stock
                 </button>
@@ -258,10 +280,12 @@
                     <span style="font-size:13px;font-weight:700;">{{ paid_order.number }} — {{ paid_order.customer_name }}</span>
                     <span class="mono" style="font-size:20px;font-weight:800;color:#81b29a;">{{ paid_order.total_amount|peso }}</span>
                 </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;color:#8c857b;">
-                    <span>Payment: {{ paid_order.get_payment_method_display|default:"Cash" }}</span>
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:#8c857b;gap:8px;flex-wrap:wrap;">
+                    <span>Payment: {{ paid_order.payment_label }}</span>
                     {% if paid_order.change_due %}
                     <span class="mono" style="color:#d1cbc1;">Change: {{ paid_order.change_due|peso }}</span>
+                    {% elif paid_order.payment_reference %}
+                    <span class="mono" style="color:#81b29a;">Ref: {{ paid_order.payment_reference }}</span>
                     {% endif %}
                 </div>
             </div>

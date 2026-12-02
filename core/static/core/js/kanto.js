@@ -2,6 +2,60 @@
 (() => {
     'use strict';
 
+    /* --- Per-Tab Multi-Account Session Propagation ----------------------- */
+    const activeTabId = (document.body.dataset.tabId || '').trim();
+    const withTab = (rawUrl) => {
+        if (!activeTabId || !rawUrl) return rawUrl;
+        try {
+            const url = new URL(rawUrl, window.location.href);
+            if (url.origin !== window.location.origin) return rawUrl;
+            if (!url.pathname.startsWith('/portal/') && url.pathname !== '/logout/') return rawUrl;
+            if (!url.searchParams.has('_tab')) {
+                url.searchParams.set('_tab', activeTabId);
+            }
+            return url.pathname + url.search + url.hash;
+        } catch {
+            return rawUrl;
+        }
+    };
+
+    const ensureFormTab = (form) => {
+        if (!activeTabId || !form) return;
+        const action = form.getAttribute('action') || window.location.pathname;
+        try {
+            const url = new URL(action, window.location.href);
+            if (url.origin !== window.location.origin) return;
+            if (!url.pathname.startsWith('/portal/') && url.pathname !== '/logout/') return;
+        } catch {
+            return;
+        }
+        let input = form.querySelector('input[name="_tab"]');
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = '_tab';
+            form.appendChild(input);
+        }
+        input.value = activeTabId;
+    };
+
+    if (activeTabId) {
+        // Rewrite existing portal links & inject hidden _tab into all forms (covers onchange="this.form.submit()")
+        document.querySelectorAll('a[href]').forEach((a) => {
+            const href = a.getAttribute('href');
+            if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
+                const updated = withTab(href);
+                if (updated !== href) a.setAttribute('href', updated);
+            }
+        });
+        document.querySelectorAll('form').forEach(ensureFormTab);
+
+        // Also guarantee dynamically-assigned form actions (e.g. payment modal) carry _tab
+        document.addEventListener('submit', (e) => {
+            if (e.target.tagName === 'FORM') ensureFormTab(e.target);
+        }, true);
+    }
+
     const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -105,7 +159,11 @@
         modal.classList.remove('active');
         document.body.style.overflow = '';
         if (modal.hasAttribute('data-clear-query') && window.location.search) {
-            window.history.replaceState({}, '', window.location.pathname);
+            const params = new URLSearchParams(window.location.search);
+            params.delete('paid');
+            params.delete('last');
+            const qs = params.toString();
+            window.history.replaceState({}, '', window.location.pathname + (qs ? `?${qs}` : ''));
         }
     }
 
@@ -241,10 +299,14 @@
                     const hero = banner.querySelector('.editorial-hero-img');
                     if (hero) {
                         const isMobile = window.innerWidth <= 760;
-                        const baseY = hero.classList.contains('editorial-hero-coffee')
-                            ? 10
-                            : (isMobile ? 28 : 34);
-                        hero.style.transform = `translateY(${(baseY + progress * 10).toFixed(1)}px) scale(${(1 + (1 - dist) * 0.035).toFixed(3)})`;
+                        const isCoffee = hero.classList.contains('editorial-hero-coffee');
+                        if (isMobile) {
+                            const basePct = isCoffee ? 6 : 15;
+                            hero.style.transform = `translateY(${(basePct + progress * 4).toFixed(1)}%) scale(${(1 + (1 - dist) * 0.025).toFixed(3)})`;
+                        } else {
+                            const baseY = isCoffee ? 10 : 34;
+                            hero.style.transform = `translateY(${(baseY + progress * 10).toFixed(1)}px) scale(${(1 + (1 - dist) * 0.035).toFixed(3)})`;
+                        }
                     }
                     const leftW = banner.querySelector('.word-left');
                     const rightW = banner.querySelector('.word-right');
@@ -376,7 +438,9 @@
         const pollMs = parseInt(ordersBoard.dataset.pollSeconds || '10', 10) * 1000;
         setInterval(async () => {
             try {
-                const res = await fetch(ordersBoard.dataset.feedUrl, { headers: { 'Accept': 'application/json' } });
+                const headers = { 'Accept': 'application/json' };
+                if (activeTabId) headers['X-Kanto-Tab'] = activeTabId;
+                const res = await fetch(withTab(ordersBoard.dataset.feedUrl), { headers });
                 if (!res.ok) return;
                 const data = await res.json();
                 if (data.latest_id > lastId || data.pending !== lastPending) {
@@ -395,6 +459,9 @@
         const tenderedInput = document.getElementById('payTendered');
         const changeOut = document.getElementById('payChange');
         const cashBox = document.getElementById('payCashBox');
+        const ewalletBox = document.getElementById('payEwalletBox');
+        const ewalletProvider = document.getElementById('payEwalletProvider');
+        const payReference = document.getElementById('payReference');
 
         const updateChange = () => {
             const val = parseFloat(tenderedInput.value);
@@ -410,6 +477,22 @@
             }
         };
 
+        const syncPayMethod = (method) => {
+            const isCash = method === 'CASH';
+            const isEwallet = method === 'EWALLET';
+            cashBox.style.display = isCash ? 'flex' : 'none';
+            if (ewalletBox) ewalletBox.style.display = isEwallet ? 'flex' : 'none';
+            if (ewalletProvider) ewalletProvider.required = isEwallet;
+            if (payReference) payReference.required = isEwallet;
+            if (!isCash) tenderedInput.value = '';
+            else tenderedInput.value = activeTotal.toFixed(2);
+            if (!isEwallet) {
+                if (ewalletProvider) ewalletProvider.value = '';
+                if (payReference) payReference.value = '';
+            }
+            updateChange();
+        };
+
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-open-payment]');
             if (!btn) return;
@@ -417,22 +500,14 @@
             document.getElementById('payOrderTitle').textContent = `${btn.dataset.number} — ${btn.dataset.customer}`;
             document.getElementById('payOrderTotal').textContent = peso(activeTotal);
             document.getElementById('paymentForm').action = btn.dataset.url;
-            tenderedInput.value = activeTotal.toFixed(2);
             payModal.querySelector('input[name="payment_method"][value="CASH"]').checked = true;
-            cashBox.style.display = '';
-            updateChange();
+            syncPayMethod('CASH');
             openModalEl(payModal);
         });
 
         tenderedInput?.addEventListener('input', updateChange);
         payModal.querySelectorAll('input[name="payment_method"]').forEach((r) => {
-            r.addEventListener('change', () => {
-                const isCash = r.value === 'CASH';
-                cashBox.style.display = isCash ? '' : 'none';
-                if (!isCash) tenderedInput.value = '';
-                else tenderedInput.value = activeTotal.toFixed(2);
-                updateChange();
-            });
+            r.addEventListener('change', () => syncPayMethod(r.value));
         });
 
         payModal.querySelectorAll('[data-quick-cash]').forEach((btn) => {
@@ -457,6 +532,9 @@
         const tenderedInput = document.getElementById('posTendered');
         const changeEl = document.getElementById('posChange');
         const cashRow = document.getElementById('posCashRow');
+        const ewalletRow = document.getElementById('posEwalletRow');
+        const posEwalletProvider = document.getElementById('posEwalletProvider');
+        const posReference = document.getElementById('posReference');
 
         const ticketTotal = () => {
             let sum = 0;
@@ -475,8 +553,13 @@
 
         const syncChange = () => {
             const total = ticketTotal();
-            const isCash = posApp.querySelector('input[name="payment_method"]:checked')?.value === 'CASH';
-            cashRow.style.display = isCash ? '' : 'none';
+            const method = posApp.querySelector('input[name="payment_method"]:checked')?.value || 'CASH';
+            const isCash = method === 'CASH';
+            const isEwallet = method === 'EWALLET';
+            cashRow.style.display = isCash ? 'flex' : 'none';
+            if (ewalletRow) ewalletRow.style.display = isEwallet ? 'flex' : 'none';
+            if (posEwalletProvider) posEwalletProvider.required = isEwallet;
+            if (posReference) posReference.required = isEwallet;
             if (!isCash) {
                 changeEl.textContent = '—';
                 return;

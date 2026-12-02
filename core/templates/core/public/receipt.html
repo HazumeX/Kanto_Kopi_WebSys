@@ -51,7 +51,10 @@
         <span class="mono">{{ order.total_amount|peso }}</span>
     </div>
     {% if order.payment_method %}
-    <div class="receipt-row"><span class="muted">Payment</span><span>{{ order.get_payment_method_display }}</span></div>
+    <div class="receipt-row"><span class="muted">Payment</span><span>{{ order.payment_label }}</span></div>
+    {% endif %}
+    {% if order.payment_reference %}
+    <div class="receipt-row"><span class="muted">Reference #</span><strong class="mono">{{ order.payment_reference }}</strong></div>
     {% endif %}
     {% if order.amount_tendered is not None %}
     <div class="receipt-row"><span class="muted">Tendered</span><span class="mono">{{ order.amount_tendered|peso }}</span></div>

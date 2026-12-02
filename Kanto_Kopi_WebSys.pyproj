@@ -37,6 +37,7 @@
     <Compile Include="core\cart.py" />
     <Compile Include="core\context_processors.py" />
     <Compile Include="core\forms.py" />
+    <Compile Include="core\middleware.py" />
     <Compile Include="core\models.py" />
     <Compile Include="core\permissions.py" />
     <Compile Include="core\services.py" />
@@ -45,6 +46,7 @@
     <Compile Include="core\views.py" />
     <Compile Include="core\migrations\__init__.py" />
     <Compile Include="core\migrations\0001_initial.py" />
+    <Compile Include="core\migrations\0002_order_ewallet_fields.py" />
     <Compile Include="core\templatetags\__init__.py" />
     <Compile Include="core\templatetags\kanto_tags.py" />
     <Compile Include="core\management\__init__.py" />

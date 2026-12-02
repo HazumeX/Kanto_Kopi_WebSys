@@ -56,7 +56,8 @@ def _deduct_order_stock(order, user):
 
 @transaction.atomic
 def create_order(lines, *, customer_name, source, order_type=Order.OrderType.DINE_IN, notes='',
-                 complete=False, user=None, payment_method='', amount_tendered=None):
+                 complete=False, user=None, payment_method='', amount_tendered=None,
+                 ewallet_provider='', payment_reference=''):
     """Create an order from ``lines`` – an iterable of ``(product, quantity)``.
 
     Online orders are created as *Pending*. Counter sales pass ``complete=True``
@@ -72,6 +73,15 @@ def create_order(lines, *, customer_name, source, order_type=Order.OrderType.DIN
         if qty > product.stock_quantity:
             raise StockError(f'Only {product.stock_quantity} left of {product.name}.')
 
+    method = payment_method or Order.PaymentMethod.CASH
+    provider = (ewallet_provider or '').strip()
+    reference = (payment_reference or '').strip()[:60]
+    if complete and method == Order.PaymentMethod.EWALLET:
+        if provider not in Order.EWalletProvider.values:
+            raise OrderError('Please select a valid e-wallet provider.')
+        if not reference:
+            raise OrderError('Please enter the e-wallet reference number.')
+
     order = Order.objects.create(
         customer_name=(customer_name or 'Walk-in Customer').strip()[:100],
         source=source, order_type=order_type, notes=(notes or '').strip()[:255],
@@ -84,15 +94,17 @@ def create_order(lines, *, customer_name, source, order_type=Order.OrderType.DIN
     order.total_amount = total
 
     if complete:
-        if amount_tendered is not None and amount_tendered < total:
+        if method == Order.PaymentMethod.CASH and amount_tendered is not None and amount_tendered < total:
             raise OrderError('Amount tendered is less than the total due.')
         _deduct_order_stock(order, user)
         now = timezone.now()
         order.status = Order.Status.COMPLETED
         order.confirmed_at = order.completed_at = now
         order.handled_by = user
-        order.payment_method = payment_method or Order.PaymentMethod.CASH
-        order.amount_tendered = amount_tendered
+        order.payment_method = method
+        order.ewallet_provider = provider if method == Order.PaymentMethod.EWALLET else ''
+        order.payment_reference = reference if method == Order.PaymentMethod.EWALLET else ''
+        order.amount_tendered = amount_tendered if method == Order.PaymentMethod.CASH else None
     order.save()
     return order
 
@@ -110,11 +122,19 @@ def confirm_order(order, user):
 
 
 @transaction.atomic
-def complete_order(order, user, payment_method=Order.PaymentMethod.CASH, amount_tendered=None):
+def complete_order(order, user, payment_method=Order.PaymentMethod.CASH, amount_tendered=None,
+                   ewallet_provider='', payment_reference=''):
     order = Order.objects.select_for_update().get(pk=order.pk)
     if not order.is_open:
         raise OrderError(f'Order {order.number} is already {order.status.lower()}.')
-    if amount_tendered is not None and amount_tendered < order.total_amount:
+    provider = (ewallet_provider or '').strip()
+    reference = (payment_reference or '').strip()[:60]
+    if payment_method == Order.PaymentMethod.EWALLET:
+        if provider not in Order.EWalletProvider.values:
+            raise OrderError('Please select a valid e-wallet provider.')
+        if not reference:
+            raise OrderError('Please enter the e-wallet reference number.')
+    elif payment_method == Order.PaymentMethod.CASH and amount_tendered is not None and amount_tendered < order.total_amount:
         raise OrderError('Amount tendered is less than the total due.')
     _deduct_order_stock(order, user)
     now = timezone.now()
@@ -123,7 +143,9 @@ def complete_order(order, user, payment_method=Order.PaymentMethod.CASH, amount_
     order.completed_at = now
     order.handled_by = user
     order.payment_method = payment_method
-    order.amount_tendered = amount_tendered
+    order.ewallet_provider = provider if payment_method == Order.PaymentMethod.EWALLET else ''
+    order.payment_reference = reference if payment_method == Order.PaymentMethod.EWALLET else ''
+    order.amount_tendered = amount_tendered if payment_method == Order.PaymentMethod.CASH else None
     order.save()
     return order
 

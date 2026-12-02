@@ -184,18 +184,18 @@ class Command(BaseCommand):
         if not Order.objects.exists():
             now = timezone.now()
             samples = [
-                # (days_ago, hour, customer, source, method, items)
-                (6, 9, 'Carla M.', Order.Source.COUNTER, Order.PaymentMethod.CASH, [('Americano', 2), ('Fries', 1)]),
-                (5, 11, 'Paolo D.', Order.Source.ONLINE, Order.PaymentMethod.GCASH, [('Spanish Latte', 2), ('Burger', 1)]),
-                (4, 14, 'Mikaela R.', Order.Source.COUNTER, Order.PaymentMethod.CASH, [('Salted Caramel', 1), ('Beef Shawarma', 2)]),
-                (3, 10, 'Table 2', Order.Source.ONLINE, Order.PaymentMethod.GCASH, [('Matcha Latte', 2), ('Chicken Fillet', 2)]),
-                (2, 16, 'Marco V.', Order.Source.COUNTER, Order.PaymentMethod.CARD, [('Burger', 2), ('Americano', 2), ('Fries', 2)]),
-                (1, 9, 'Bea S.', Order.Source.ONLINE, Order.PaymentMethod.CASH, [('Hazelnut', 2), ('Fries', 1)]),
-                (1, 15, 'Walk-in Customer', Order.Source.COUNTER, Order.PaymentMethod.GCASH, [('Spanish Latte', 3), ('Burger', 1)]),
-                (0, 9, 'Table 4 – Bianca', Order.Source.ONLINE, Order.PaymentMethod.GCASH, [('Americano', 1), ('Matcha Latte', 1), ('Fries', 1)]),
-                (0, 11, 'Walk-in Customer', Order.Source.COUNTER, Order.PaymentMethod.CASH, [('Salted Caramel', 2), ('Chicken Fillet', 1)]),
+                # (days_ago, hour, customer, source, method, provider, ref, items)
+                (6, 9, 'Carla M.', Order.Source.COUNTER, Order.PaymentMethod.CASH, '', '', [('Americano', 2), ('Fries', 1)]),
+                (5, 11, 'Paolo D.', Order.Source.ONLINE, Order.PaymentMethod.EWALLET, Order.EWalletProvider.GCASH, '9012847561023', [('Spanish Latte', 2), ('Burger', 1)]),
+                (4, 14, 'Mikaela R.', Order.Source.COUNTER, Order.PaymentMethod.CASH, '', '', [('Salted Caramel', 1), ('Beef Shawarma', 2)]),
+                (3, 10, 'Table 2', Order.Source.ONLINE, Order.PaymentMethod.EWALLET, Order.EWalletProvider.MAYA, 'MYA-883412095', [('Matcha Latte', 2), ('Chicken Fillet', 2)]),
+                (2, 16, 'Marco V.', Order.Source.COUNTER, Order.PaymentMethod.CARD, '', '', [('Burger', 2), ('Americano', 2), ('Fries', 2)]),
+                (1, 9, 'Bea S.', Order.Source.ONLINE, Order.PaymentMethod.CASH, '', '', [('Hazelnut', 2), ('Fries', 1)]),
+                (1, 15, 'Walk-in Customer', Order.Source.COUNTER, Order.PaymentMethod.EWALLET, Order.EWalletProvider.GOTYME, 'GT-44901288', [('Spanish Latte', 3), ('Burger', 1)]),
+                (0, 9, 'Table 4 – Bianca', Order.Source.ONLINE, Order.PaymentMethod.EWALLET, Order.EWalletProvider.GCASH, '9014552098711', [('Americano', 1), ('Matcha Latte', 1), ('Fries', 1)]),
+                (0, 11, 'Walk-in Customer', Order.Source.COUNTER, Order.PaymentMethod.CASH, '', '', [('Salted Caramel', 2), ('Chicken Fillet', 1)]),
             ]
-            for days_ago, hour, cust, source, method, items in samples:
+            for days_ago, hour, cust, source, method, provider, ref, items in samples:
                 ts = (now - timedelta(days=days_ago)).replace(hour=hour, minute=15, second=0, microsecond=0)
                 if ts > now:
                     ts = now - timedelta(minutes=30)
@@ -203,6 +203,7 @@ class Command(BaseCommand):
                 order = Order.objects.create(
                     customer_name=cust, source=source, status=Order.Status.COMPLETED,
                     total_amount=total, payment_method=method,
+                    ewallet_provider=provider, payment_reference=ref,
                     amount_tendered=total if method == Order.PaymentMethod.CASH else None,
                     handled_by=justine if source == Order.Source.ONLINE else eduardo,
                     confirmed_at=ts, completed_at=ts,

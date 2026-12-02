@@ -104,19 +104,42 @@ class KantoWebSysTests(TestCase):
         self.assertRedirects(self.client.get(reverse('users')), reverse('dashboard'))
 
         payload = json.dumps([{'id': self.americano.pk, 'qty': 1}, {'id': self.burger.pk, 'qty': 2}])
+        # E-Wallet without provider or reference must be rejected
+        self.client.post(reverse('pos'), {
+            'items': payload, 'customer_name': 'Walk-in',
+            'order_type': Order.OrderType.TAKE_OUT,
+            'payment_method': Order.PaymentMethod.EWALLET,
+        })
+        self.assertEqual(Order.objects.count(), 0)
+
+        # E-Wallet with provider (Maya) + reference number succeeds and appears in Sales & Receipt
         res = self.client.post(reverse('pos'), {
             'items': payload, 'customer_name': 'Walk-in',
             'order_type': Order.OrderType.TAKE_OUT,
-            'payment_method': Order.PaymentMethod.GCASH,
+            'payment_method': Order.PaymentMethod.EWALLET,
+            'ewallet_provider': Order.EWalletProvider.MAYA,
+            'payment_reference': 'MYA-99887766',
         })
         self.assertEqual(res.status_code, 302)
         order = Order.objects.get()
         self.assertEqual(order.status, Order.Status.COMPLETED)
+        self.assertEqual(order.payment_method, Order.PaymentMethod.EWALLET)
+        self.assertEqual(order.ewallet_provider, Order.EWalletProvider.MAYA)
+        self.assertEqual(order.payment_reference, 'MYA-99887766')
         self.assertEqual(order.total_amount, Decimal('405.00'))
         self.americano.refresh_from_db()
         self.burger.refresh_from_db()
         self.assertEqual(self.americano.stock_quantity, 9)
         self.assertEqual(self.burger.stock_quantity, 3)
+
+        # Verify reference number shows in Transaction History (Sales) and Receipt
+        self.client.force_login(self.admin)
+        sales_res = self.client.get(reverse('sales') + '?q=MYA-99887766')
+        self.assertContains(sales_res, 'E-Wallet (Maya)')
+        self.assertContains(sales_res, 'MYA-99887766')
+        receipt_res = self.client.get(reverse('receipt', args=[order.code]))
+        self.assertContains(receipt_res, 'E-Wallet (Maya)')
+        self.assertContains(receipt_res, 'MYA-99887766')
 
     def test_sales_reset_preserves_annual_and_csv_export(self):
         self.client.force_login(self.admin)
@@ -152,3 +175,53 @@ class KantoWebSysTests(TestCase):
         res = self.client.post(reverse('schedule'), data)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(StaffSchedule.objects.count(), 1)
+
+    def test_multi_tab_simultaneous_accounts_and_customer_isolation(self):
+        from urllib.parse import parse_qs, urlsplit
+
+        # Tab 1 logs in as Admin
+        res1 = self.client.post(reverse('login'), {'username': 'admin_test', 'password': 'pass1234'})
+        self.assertEqual(res1.status_code, 302)
+        tab1 = parse_qs(urlsplit(res1['Location']).query)['_tab'][0]
+
+        # Opening /login/ in Tab 2 while Tab 1 is logged in MUST show login form (never auto-redirect)
+        login_page = self.client.get(reverse('login'))
+        self.assertEqual(login_page.status_code, 200)
+        self.assertContains(login_page, 'Sign In')
+
+        # Customer view ALWAYS shows "Staff Sign In" (never auto-jumps to Admin portal)
+        menu_res = self.client.get(reverse('menu'))
+        self.assertEqual(menu_res.status_code, 200)
+        self.assertContains(menu_res, 'Staff Sign In')
+        self.assertNotContains(menu_res, '>Portal<')
+
+        # Accessing /portal/ in a fresh tab without _tab redirects to login
+        fresh_portal = self.client.get(reverse('dashboard'))
+        self.assertEqual(fresh_portal.status_code, 302)
+        self.assertIn('/login/', fresh_portal['Location'])
+
+        # Tab 2 logs in as Employee in the SAME browser session
+        res2 = self.client.post(reverse('login'), {'username': 'staff_test', 'password': 'pass1234'})
+        self.assertEqual(res2.status_code, 302)
+        tab2 = parse_qs(urlsplit(res2['Location']).query)['_tab'][0]
+        self.assertNotEqual(tab1, tab2)
+
+        # Both tabs keep their own distinct account ownership simultaneously!
+        admin_dash = self.client.get(f"{reverse('dashboard')}?_tab={tab1}")
+        staff_dash = self.client.get(f"{reverse('dashboard')}?_tab={tab2}")
+        self.assertContains(admin_dash, 'ADMIN USER')
+        self.assertContains(admin_dash, 'Control Hub Overview')
+        self.assertContains(staff_dash, 'BARISTA ONE')
+        self.assertContains(staff_dash, 'Shift &amp; Counter Dashboard')
+
+        # Admin tab can open Sales; Employee tab is blocked and stays on its own tab
+        self.assertEqual(self.client.get(f"{reverse('sales')}?_tab={tab1}").status_code, 200)
+        blocked = self.client.get(f"{reverse('sales')}?_tab={tab2}")
+        self.assertEqual(blocked.status_code, 302)
+        self.assertEqual(blocked['Location'], f"{reverse('dashboard')}?_tab={tab2}")
+
+        # Logging out Tab 2 ONLY logs out Employee; Tab 1 Admin remains signed in
+        self.client.post(reverse('logout'), {'_tab': tab2})
+        self.assertEqual(self.client.get(f"{reverse('dashboard')}?_tab={tab2}").status_code, 302)
+        self.assertEqual(self.client.get(f"{reverse('dashboard')}?_tab={tab1}").status_code, 200)
+

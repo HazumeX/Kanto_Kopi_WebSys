@@ -58,7 +58,7 @@
         {% elif order.status == 'Completed' %}
             <span class="badge badge-sky badge-on-dark" style="padding:7px 15px;font-size:12px;">Completed &amp; Paid</span>
             <p style="color:#d1cbc1;font-size:13.5px;margin-top:10px;">
-                Payment received ({{ order.get_payment_method_display|default:"Counter" }}). Thank you for choosing Kanto Coffee!
+                Payment received ({{ order.payment_label }}). Thank you for choosing Kanto Coffee!
             </p>
         {% endif %}
     </div>
