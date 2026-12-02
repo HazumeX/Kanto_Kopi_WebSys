@@ -1,0 +1,168 @@
+{% extends 'core/layouts/public.html' %}
+{% load static kanto_tags %}
+
+{% block title %}Menu — {{ shop.SHOP_NAME }}{% endblock %}
+
+{% block nav_extra %}
+{% if active_order %}
+<a href="{{ active_order.get_absolute_url }}" class="pill-btn pill-btn-sage">
+    {% icon 'clock' 14 %}
+    Track {{ active_order.number }}
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- Ambient Morphing Glow Backdrop for iOS Glassmorphism -->
+<div class="glass-ambient" aria-hidden="true">
+    <span class="glass-orb orb-1"></span>
+    <span class="glass-orb orb-2"></span>
+    <span class="glass-orb orb-3"></span>
+</div>
+
+<div class="menu-controls">
+    <div class="cat-pills">
+        {% for section in sections %}
+        <a href="#cat-{{ section.slug }}" class="cat-pill">{{ section.name }}</a>
+        {% endfor %}
+    </div>
+
+    <div class="search-box">
+        {% icon 'search' 16 %}
+        <input type="search" id="menuSearch" class="input input-dark glass-search" placeholder="Search drinks, food…" aria-label="Search menu">
+    </div>
+</div>
+
+{% for section in sections %}
+<section class="category-section" id="cat-{{ section.slug }}" data-morph-section data-theme="{% if 'food' in section.name|lower or 'burger' in section.name|lower or 'snack' in section.name|lower %}food{% else %}coffee{% endif %}">
+    <!-- Editorial Centered Banner (Matches Kanto Reference Design) -->
+    <div class="promo-banner promo-banner-editorial" data-morph-banner>
+        <h2 class="editorial-headline">{{ section.headline }}</h2>
+
+        <div class="editorial-stage">
+            <span class="editorial-word word-left" aria-hidden="true">KANTO</span>
+
+            <div class="editorial-hero-wrap">
+                {% if section.banner_image %}
+                    <img src="{{ section.banner_image.url }}" alt="{{ section.name }}" class="editorial-hero-img">
+                {% elif 'food' in section.name|lower or 'burger' in section.name|lower or 'snack' in section.name|lower %}
+                    <img src="{% static 'core/images/burger_hero.png' %}?v=3" alt="{{ section.name }}" class="editorial-hero-img editorial-hero-food">
+                {% else %}
+                    <img src="{% static 'core/images/coffee_hero.png' %}?v=3" alt="{{ section.name }}" class="editorial-hero-img editorial-hero-coffee">
+                {% endif %}
+            </div>
+
+            <span class="editorial-word word-right" aria-hidden="true">COFFEE</span>
+        </div>
+    </div>
+
+    <div class="section-header" data-morph-reveal>
+        <h3>{{ section.name }}</h3>
+        <span class="section-count">{{ section.products.all|length }} handcrafted items</span>
+    </div>
+
+    <div class="products-grid">
+        {% for product in section.products.all %}
+        {% with qty_in_cart=in_cart|get_item:product.pk %}
+        <article class="figma-card glass-card"
+                 data-morph-card
+                 style="--morph-idx: {{ forloop.counter0 }};"
+                 data-id="{{ product.pk }}"
+                 data-name="{{ product.name }}"
+                 data-price="{{ product.price }}"
+                 data-desc="{{ product.description }}"
+                 data-img="{{ product.image_url }}"
+                 data-stock="{{ product.stock_quantity }}"
+                 data-category="{{ section.name }}"
+                 data-add-url="{% url 'cart_add' product.pk %}"
+                 data-search="{{ product.name|lower }} {{ product.description|lower }} {{ section.name|lower }}">
+            {% if product.is_bestseller %}
+            <span class="card-bestseller">{% icon 'star' 11 %} Bestseller</span>
+            {% endif %}
+
+            <span class="card-in-cart" data-in-cart="{{ product.pk }}" {% if not qty_in_cart %}style="display:none;"{% endif %}>
+                {{ qty_in_cart }} in cart
+            </span>
+
+            <div class="card-img-wrap">
+                <img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy">
+            </div>
+
+            <h4 class="card-title">{{ product.name }}</h4>
+            <div class="card-price">{{ product.price|peso }}</div>
+            <div class="card-stock-note">
+                {% if product.is_low_stock %}Only {{ product.stock_quantity }} left{% endif %}
+            </div>
+
+            {% if product.stock_quantity > 0 %}
+            <form action="{% url 'cart_add' product.pk %}" method="post" class="card-form" data-ajax-cart data-product-id="{{ product.pk }}">
+                {% csrf_token %}
+                <div class="qty-stepper qty-stepper-glass">
+                    <button type="button" data-step="-1" aria-label="Decrease quantity">−</button>
+                    <input type="number" name="quantity" value="1" min="1" max="{{ product.stock_quantity }}" aria-label="Quantity">
+                    <button type="button" data-step="1" aria-label="Increase quantity">+</button>
+                </div>
+                <button type="submit" class="btn btn-beige btn-block glass-cta">Add to Cart</button>
+            </form>
+            {% else %}
+            <div class="card-form">
+                <button type="button" class="btn btn-ghost-dark btn-block" disabled>Out of Stock</button>
+            </div>
+            {% endif %}
+        </article>
+        {% endwith %}
+        {% endfor %}
+    </div>
+
+    {% if section.next_section %}
+    <div class="section-footer-nav" data-morph-reveal>
+        <div class="section-label-sub">{{ section.name }}</div>
+        <a href="#cat-{{ section.next_section.slug }}" class="btn-scroll-toggle">
+            {{ section.next_section.headline }}
+        </a>
+    </div>
+    {% endif %}
+</section>
+{% empty %}
+<div class="dark-panel text-center" style="margin-top:40px;">
+    <h2 style="font-size:20px;margin-bottom:8px;">Menu is being prepared</h2>
+    <p style="color:#8c857b;font-size:14px;">No items are currently available. Please check back shortly.</p>
+</div>
+{% endfor %}
+
+<div id="menuEmptySearch" class="dark-panel text-center" style="display:none;margin-top:30px;">
+    <p style="color:#8c857b;">No menu items matched your search.</p>
+</div>
+
+<!-- Smooth Focusing iOS Glass Product Detail Modal -->
+<div id="productModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalName">
+    <div class="modal-container">
+        <div class="modal-card modal-card-glass">
+            <div class="modal-img-wrapper">
+                <img id="modalImg" src="" alt="">
+            </div>
+            <div class="modal-details">
+                <div id="modalCat" class="modal-cat"></div>
+                <h3 id="modalName">PRODUCT NAME</h3>
+                <div id="modalPrice" class="modal-price">₱0.00</div>
+                <p id="modalDesc" class="modal-desc"></p>
+                <div id="modalStock" style="font-size:12px;font-weight:700;margin-top:12px;"></div>
+
+                <form id="modalAddToCartForm" method="post" data-ajax-cart style="display:flex;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap;">
+                    {% csrf_token %}
+                    <div class="qty-stepper qty-stepper-glass">
+                        <button type="button" data-step="-1" aria-label="Decrease quantity">−</button>
+                        <input type="number" name="quantity" id="modalQty" value="1" min="1">
+                        <button type="button" data-step="1" aria-label="Increase quantity">+</button>
+                    </div>
+                    <button type="submit" class="btn btn-beige btn-lg glass-cta">Add to Cart</button>
+                </form>
+                <button type="button" id="modalOutBtn" class="btn btn-ghost-dark" style="display:none;margin-top:18px;" disabled>Out of Stock</button>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn-change-mind" data-close-modal>Change of Mind?</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

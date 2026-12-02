@@ -1,0 +1,115 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}Staff Dashboard — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}Shift &amp; Counter Dashboard{% endblock %}
+{% block page_subtitle %}<p>{{ today|date:"l, F j, Y" }} · Welcome to your shift</p>{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+    <div class="kpi-card kpi-card-dark">
+        <div class="kpi-label"><span>Your Shift Today</span>{% icon 'clock' 16 %}</div>
+        {% if shift_today %}
+            <div class="kpi-value sage" style="font-size:21px;">{{ shift_today.shift_name }}</div>
+            <div class="kpi-foot">{{ shift_today.shift_hours }} · {{ shift_today.role }}</div>
+        {% else %}
+            <div class="kpi-value" style="font-size:21px;color:#d1cbc1;">No Shift Today</div>
+            <div class="kpi-foot"><a href="{% url 'schedule' %}" style="color:#81b29a;">View weekly roster →</a></div>
+        {% endif %}
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Orders You Handled Today</span>{% icon 'receipt' 16 %}</div>
+        <div class="kpi-value forest mono">{{ my_sales_total|peso }}</div>
+        <div class="kpi-foot">{{ my_sales_count }} completed order{{ my_sales_count|pluralize }}</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Open Queue</span>{% icon 'orders' 16 %}</div>
+        <div class="kpi-value {% if pending_total %}amber{% endif %} mono">{{ pending_total|add:confirmed_total }}</div>
+        <div class="kpi-foot"><a href="{% url 'orders' %}" style="font-weight:700;text-decoration:underline;">Open Orders Queue →</a></div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Low Stock Alerts</span>{% icon 'alert' 16 %}</div>
+        <div class="kpi-value {% if low_stock_count %}danger{% else %}forest{% endif %} mono">{{ low_stock_count }}</div>
+        <div class="kpi-foot">Items at or below threshold</div>
+    </div>
+</section>
+
+<!-- Quick Action Bar -->
+<div class="card-panel" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+    <div>
+        <strong style="font-size:15px;color:#161616;">Ready for walk-in or online orders?</strong>
+        <p class="muted">Jump straight to the Counter POS or confirm incoming customer orders.</p>
+    </div>
+    <div class="actions-row">
+        <a href="{% url 'pos' %}" class="btn btn-dark">{% icon 'pos' 15 %} Open Counter POS</a>
+        <a href="{% url 'orders' %}" class="btn btn-sage">{% icon 'orders' 15 %} Orders Queue{% if pending_total %} ({{ pending_total }}){% endif %}</a>
+    </div>
+</div>
+
+<!-- My Assigned Shifts -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>My Upcoming Shifts</h2>
+        <a href="{% url 'schedule' %}" class="btn btn-ghost-light btn-sm">Full Team Schedule</a>
+    </div>
+    <div class="table-wrap">
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Shift</th>
+                    <th>Role</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in my_shifts %}
+                <tr>
+                    <td><strong>{{ item.date|date:"D, M d, Y" }}</strong></td>
+                    <td><span class="badge badge-cream">{{ item.shift_name }}</span> <span class="muted">{{ item.shift_hours }}</span></td>
+                    <td>{{ item.role }}</td>
+                    <td class="muted">{{ item.notes|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center muted">No upcoming shifts assigned to your account yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Low Stock Warnings (Read-only for staff awareness) -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Low Stock Inventory Warnings</h2>
+        <span class="panel-sub">Let an administrator know when items run low</span>
+    </div>
+    <div class="table-wrap">
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Category</th>
+                    <th class="text-right">Current Stock</th>
+                    <th class="text-right">Threshold</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in low_stock %}
+                <tr>
+                    <td><strong>{{ item.name }}</strong></td>
+                    <td class="muted">{{ item.category.name }}</td>
+                    <td class="text-right"><span class="badge badge-danger">{{ item.stock_quantity }}</span></td>
+                    <td class="text-right muted">{{ item.low_stock_threshold }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center" style="color:#2d5a43;font-weight:600;">All stock levels are currently healthy!</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

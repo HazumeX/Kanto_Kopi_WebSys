@@ -1,0 +1,13 @@
+{% load kanto_tags %}
+{% if messages %}
+<div class="alerts" role="status">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} {% if on_dark %}alert-on-dark{% endif %}">
+        <span>{{ message }}</span>
+        <button type="button" class="alert-close" data-dismiss-alert aria-label="Dismiss">
+            {% icon 'x' 15 %}
+        </button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}

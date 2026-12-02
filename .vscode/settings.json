@@ -1,0 +1,7 @@
+{
+    "files.associations": {
+        "**/templates/**/*.html": "django-html"
+    },
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": false
+}

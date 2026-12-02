@@ -1,0 +1,265 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}Inventory — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}Inventory &amp; Menu Catalogue{% endblock %}
+{% block page_subtitle %}<p>Manage menu items, categories, images, stock levels, and full stock audit history.</p>{% endblock %}
+
+{% block content %}
+<!-- KPI Strip -->
+<section class="kpi-grid">
+    <div class="kpi-card kpi-card-dark">
+        <div class="kpi-label"><span>Catalogue Items</span>{% icon 'inventory' 16 %}</div>
+        <div class="kpi-value mono">{{ stats.total }}</div>
+        <div class="kpi-foot">{{ categories|length }} categor{{ categories|length|pluralize:"y,ies" }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Low Stock</span>{% icon 'alert' 16 %}</div>
+        <div class="kpi-value {% if stats.low %}amber{% else %}forest{% endif %} mono">{{ stats.low }}</div>
+        <div class="kpi-foot">At or below alert threshold</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Out of Stock</span>{% icon 'x' 16 %}</div>
+        <div class="kpi-value {% if stats.out %}danger{% else %}forest{% endif %} mono">{{ stats.out }}</div>
+        <div class="kpi-foot">Unavailable to order</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Retail Stock Value</span>{% icon 'wallet' 16 %}</div>
+        <div class="kpi-value forest mono">{{ stats.value|peso }}</div>
+        <div class="kpi-foot">Price × on-hand stock</div>
+    </div>
+</section>
+
+<!-- Action Toolbar -->
+<div class="toolbar">
+    <div class="actions-row">
+        <button type="button" class="btn btn-dark" data-toggle-panel="addProductPanel">{% icon 'plus' 15 %} Add Product</button>
+        <button type="button" class="btn btn-ghost-light" data-toggle-panel="addCategoryPanel">{% icon 'plus' 15 %} Add Category</button>
+    </div>
+
+    <form method="get" class="filter-bar">
+        <input type="search" name="q" value="{{ q }}" class="input" placeholder="Search items…">
+        <select name="category" class="input" onchange="this.form.submit()">
+            <option value="">All categories</option>
+            {% for c in categories %}
+            <option value="{{ c.pk }}" {% if cat == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }} ({{ c.n }})</option>
+            {% endfor %}
+        </select>
+        <select name="status" class="input" onchange="this.form.submit()">
+            <option value="">All statuses</option>
+            <option value="low" {% if status == 'low' %}selected{% endif %}>Low stock</option>
+            <option value="out" {% if status == 'out' %}selected{% endif %}>Out of stock</option>
+            <option value="hidden" {% if status == 'hidden' %}selected{% endif %}>Hidden from menu</option>
+        </select>
+        <button type="submit" class="btn btn-dark btn-sm">Apply</button>
+        {% if q or cat or status %}<a href="{% url 'inventory' %}" class="btn btn-ghost-light btn-sm">Clear</a>{% endif %}
+    </form>
+</div>
+
+<!-- Collapsible Add Product Panel -->
+<section id="addProductPanel" class="card-panel drawer-panel {% if open_panel == 'product' %}open{% endif %}">
+    <div class="panel-head">
+        <h2>Add New Product</h2>
+        <button type="button" class="btn btn-ghost-light btn-sm" data-toggle-panel="addProductPanel">{% icon 'x' 14 %} Close</button>
+    </div>
+    <form action="{% url 'inventory' %}" method="post" enctype="multipart/form-data" class="form-grid">
+        {% csrf_token %}
+        <input type="hidden" name="form" value="product">
+        {% for field in product_form %}
+            {% if field.field.widget.input_type == 'checkbox' %}
+            <label class="check-row">{{ field }} {{ field.label }}</label>
+            {% else %}
+            <div class="field {% if field.name == 'description' %}span-full{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<span class="field-error">{{ field.errors.0 }}</span>{% endif %}
+            </div>
+            {% endif %}
+        {% endfor %}
+        <div class="span-full" style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-dark">{% icon 'plus' 14 %} Save Product</button>
+        </div>
+    </form>
+</section>
+
+<!-- Collapsible Add Category Panel -->
+<section id="addCategoryPanel" class="card-panel drawer-panel {% if open_panel == 'category' %}open{% endif %}">
+    <div class="panel-head">
+        <h2>Add Menu Category</h2>
+        <button type="button" class="btn btn-ghost-light btn-sm" data-toggle-panel="addCategoryPanel">{% icon 'x' 14 %} Close</button>
+    </div>
+    <form action="{% url 'inventory' %}" method="post" enctype="multipart/form-data" class="form-grid">
+        {% csrf_token %}
+        <input type="hidden" name="form" value="category">
+        {% for field in category_form %}
+        <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<span class="field-error">{{ field.errors.0 }}</span>{% endif %}
+        </div>
+        {% endfor %}
+        <div>
+            <button type="submit" class="btn btn-dark">{% icon 'plus' 14 %} Create Category</button>
+        </div>
+    </form>
+</section>
+
+<!-- Stock Inventory Table -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Stock Inventory</h2>
+        <span class="panel-sub">{{ products|length }} product{{ products|length|pluralize }} shown</span>
+    </div>
+
+    <div class="table-wrap">
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th class="text-right">Price</th>
+                    <th class="text-right">Stock</th>
+                    <th>Status</th>
+                    <th>Quick Adjust</th>
+                    <th class="text-right">Manage</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in products %}
+                <tr>
+                    <td>
+                        <div class="item-cell">
+                            <img src="{{ item.image_url }}" alt="{{ item.name }}" class="thumb">
+                            <div>
+                                <strong>{{ item.name }}</strong>
+                                <div style="display:flex;gap:5px;margin-top:2px;">
+                                    {% if item.is_bestseller %}<span class="badge badge-dark" style="font-size:9.5px;padding:2px 7px;">Bestseller</span>{% endif %}
+                                    {% if not item.is_available %}<span class="badge badge-cream" style="font-size:9.5px;padding:2px 7px;">Hidden</span>{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="muted">{{ item.category.name }}</td>
+                    <td class="text-right mono"><strong>{{ item.price|peso }}</strong></td>
+                    <td class="text-right mono">
+                        <strong>{{ item.stock_quantity }}</strong>
+                        <span class="muted">/ {{ item.low_stock_threshold }}</span>
+                    </td>
+                    <td>
+                        {% if item.is_out_of_stock %}
+                            <span class="badge badge-danger">Out of Stock</span>
+                        {% elif item.is_low_stock %}
+                            <span class="badge badge-amber">Low Stock</span>
+                        {% else %}
+                            <span class="badge badge-sage">In Stock</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div style="display:inline-flex;align-items:center;gap:5px;">
+                            <form action="{% url 'stock_adjust' item.pk %}" method="post" style="display:inline-flex;gap:4px;align-items:center;">
+                                {% csrf_token %}
+                                <input type="hidden" name="direction" value="in">
+                                <input type="number" name="amount" value="5" min="1" max="999" class="input mono" style="width:62px;padding:5px 7px;font-size:12px;">
+                                <button type="submit" class="btn btn-dark btn-sm" title="Add stock">+</button>
+                            </form>
+                            <form action="{% url 'stock_adjust' item.pk %}" method="post" style="display:inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="direction" value="out">
+                                <input type="hidden" name="amount" value="1">
+                                <button type="submit" class="btn btn-ghost-light btn-sm" title="Remove 1">−1</button>
+                            </form>
+                        </div>
+                    </td>
+                    <td class="text-right">
+                        <div class="actions-row">
+                            <a href="{% url 'product_edit' item.pk %}" class="btn btn-ghost-light btn-sm">{% icon 'edit' 13 %} Edit</a>
+                            <a href="{% url 'product_delete' item.pk %}" class="btn btn-soft-danger btn-sm">{% icon 'trash' 13 %}</a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center muted" style="padding:26px;">No matching inventory items found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Categories & Recent Stock Audit Trail -->
+<div class="split-even">
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>Menu Categories</h2>
+            <span class="panel-sub">Controls sections on the customer menu</span>
+        </div>
+        <div class="table-wrap">
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Banner Headline</th>
+                        <th class="text-right">Items</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in categories %}
+                    <tr>
+                        <td><strong>{{ c.name }}</strong></td>
+                        <td class="muted">{{ c.headline }}</td>
+                        <td class="text-right mono">{{ c.n }}</td>
+                        <td class="text-right">
+                            <div class="actions-row">
+                                <a href="{% url 'category_edit' c.pk %}" class="btn btn-ghost-light btn-sm">Edit</a>
+                                <form action="{% url 'category_delete' c.pk %}" method="post" data-confirm="Delete category {{ c.name }}?">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-soft-danger btn-sm">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>Recent Stock Movements</h2>
+            <span class="panel-sub">Audited restocks, sales, and adjustments</span>
+        </div>
+        <div class="table-wrap">
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Change</th>
+                        <th>Reason</th>
+                        <th>By / Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in movements %}
+                    <tr>
+                        <td><strong>{{ m.product.name }}</strong></td>
+                        <td class="mono">
+                            {% if m.change > 0 %}
+                                <span class="badge badge-sage">+{{ m.change }}</span>
+                            {% else %}
+                                <span class="badge badge-danger">{{ m.change }}</span>
+                            {% endif %}
+                            <span class="muted">→ {{ m.balance }}</span>
+                        </td>
+                        <td class="muted">{{ m.get_reason_display }}{% if m.note %} · {{ m.note }}{% endif %}</td>
+                        <td class="muted">{{ m.user|display_name }} · {{ m.created_at|date:"M d, h:i A" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center muted">No stock movements logged yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

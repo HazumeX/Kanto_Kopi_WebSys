@@ -1,0 +1,79 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}{{ title }} — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_subtitle %}{% if subtitle %}<p>{{ subtitle }}</p>{% endif %}{% endblock %}
+
+{% block content %}
+<div>
+    <a href="{{ back_url }}" class="btn btn-ghost-light btn-sm">{% icon 'arrow-left' 14 %} Back</a>
+</div>
+
+<div class="split-2">
+    <section class="card-panel">
+        {% if form.non_field_errors %}
+        <div class="alert alert-error" style="margin-bottom:16px;">{{ form.non_field_errors.0 }}</div>
+        {% endif %}
+
+        <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %} class="form-grid">
+            {% csrf_token %}
+            {% for field in form %}
+                {% if field.field.widget.input_type == 'checkbox' %}
+                <div class="span-full">
+                    <label class="check-row">{{ field }} {{ field.label }}</label>
+                </div>
+                {% else %}
+                <div class="field {% if field.name == 'description' or field.name == 'image' or field.name == 'banner_image' %}span-full{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<span class="field-help">{{ field.help_text }}</span>{% endif %}
+                    {% if field.errors %}<span class="field-error">{{ field.errors.0 }}</span>{% endif %}
+                </div>
+                {% endif %}
+            {% endfor %}
+            <div class="span-full" style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px;">
+                <a href="{{ back_url }}" class="btn btn-ghost-light">Cancel</a>
+                <button type="submit" class="btn btn-dark">{{ submit_label|default:"Save Changes" }}</button>
+            </div>
+        </form>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:20px;">
+        {% if preview_image %}
+        <section class="card-panel text-center">
+            <div class="panel-head"><h3>Current Image</h3></div>
+            <div style="background:#e3ded5;border-radius:14px;padding:20px;display:flex;justify-content:center;">
+                <img src="{{ preview_image }}" alt="" style="max-height:180px;object-fit:contain;">
+            </div>
+        </section>
+        {% endif %}
+
+        {% if history %}
+        <section class="card-panel">
+            <div class="panel-head"><h3>Recent Stock Log</h3></div>
+            <div class="table-wrap">
+                <table class="styled-table">
+                    <thead>
+                        <tr><th>Change</th><th>Reason</th><th>Date</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for m in history %}
+                        <tr>
+                            <td class="mono">
+                                {% if m.change > 0 %}<span class="badge badge-sage">+{{ m.change }}</span>
+                                {% else %}<span class="badge badge-danger">{{ m.change }}</span>{% endif %}
+                                → {{ m.balance }}
+                            </td>
+                            <td class="muted">{{ m.get_reason_display }}</td>
+                            <td class="muted">{{ m.created_at|date:"M d, h:i A" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

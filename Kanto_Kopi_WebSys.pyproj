@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+  <PropertyGroup>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>
+    <Name>Kanto_Kopi_WebSys</Name>
+    <RootNamespace>Kanto_Kopi_WebSys</RootNamespace>
+    <ProjectGuid>{A4E8F1C2-3B7D-4D9E-9A11-2C6F8E7B9012}</ProjectGuid>
+    <ProjectHome>.</ProjectHome>
+    <ProjectTypeGuids>{5F0BE9CA-D677-4A4D-8806-6076C0FAAD37};{349c5851-65df-11da-9384-00065b846f21};{888888a0-9f3d-457c-b088-3a5042f75d52}</ProjectTypeGuids>
+    <StartupFile>manage.py</StartupFile>
+    <SearchPath>.</SearchPath>
+    <WorkingDirectory>.</WorkingDirectory>
+    <WebBrowserUrl>http://127.0.0.1:8000/</WebBrowserUrl>
+    <LaunchProvider>Django launcher</LaunchProvider>
+    <DjangoSettingsModule>kanto_kopi_websys.settings</DjangoSettingsModule>
+    <OutputPath>.</OutputPath>
+    <SuppressCollectPythonCloudServiceFiles>true</SuppressCollectPythonCloudServiceFiles>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <DebugSymbols>true</DebugSymbols>
+    <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <DebugSymbols>true</DebugSymbols>
+    <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="manage.py" />
+    <Compile Include="kanto_kopi_websys\__init__.py" />
+    <Compile Include="kanto_kopi_websys\asgi.py" />
+    <Compile Include="kanto_kopi_websys\settings.py" />
+    <Compile Include="kanto_kopi_websys\urls.py" />
+    <Compile Include="kanto_kopi_websys\wsgi.py" />
+    <Compile Include="core\__init__.py" />
+    <Compile Include="core\admin.py" />
+    <Compile Include="core\apps.py" />
+    <Compile Include="core\cart.py" />
+    <Compile Include="core\context_processors.py" />
+    <Compile Include="core\forms.py" />
+    <Compile Include="core\models.py" />
+    <Compile Include="core\permissions.py" />
+    <Compile Include="core\services.py" />
+    <Compile Include="core\tests.py" />
+    <Compile Include="core\urls.py" />
+    <Compile Include="core\views.py" />
+    <Compile Include="core\migrations\__init__.py" />
+    <Compile Include="core\migrations\0001_initial.py" />
+    <Compile Include="core\templatetags\__init__.py" />
+    <Compile Include="core\templatetags\kanto_tags.py" />
+    <Compile Include="core\management\__init__.py" />
+    <Compile Include="core\management\commands\__init__.py" />
+    <Compile Include="core\management\commands\seed_kanto.py" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="requirements.txt" />
+    <Content Include="README.md" />
+    <Content Include="core\static\core\css\kanto.css" />
+    <Content Include="core\static\core\js\kanto.js" />
+    <Content Include="core\static\core\images\placeholder.svg" />
+    <Content Include="core\static\core\images\coffee_hero.png" />
+    <Content Include="core\static\core\images\burger_hero.png" />
+    <Content Include="core\templates\core\layouts\base.html" />
+    <Content Include="core\templates\core\layouts\portal.html" />
+    <Content Include="core\templates\core\layouts\public.html" />
+    <Content Include="core\templates\core\partials\messages.html" />
+    <Content Include="core\templates\core\auth\login.html" />
+    <Content Include="core\templates\core\public\menu.html" />
+    <Content Include="core\templates\core\public\cart.html" />
+    <Content Include="core\templates\core\public\order_status.html" />
+    <Content Include="core\templates\core\public\receipt.html" />
+    <Content Include="core\templates\core\portal\admin_dashboard.html" />
+    <Content Include="core\templates\core\portal\employee_dashboard.html" />
+    <Content Include="core\templates\core\portal\orders.html" />
+    <Content Include="core\templates\core\portal\pos.html" />
+    <Content Include="core\templates\core\portal\sales.html" />
+    <Content Include="core\templates\core\portal\inventory.html" />
+    <Content Include="core\templates\core\portal\schedule.html" />
+    <Content Include="core\templates\core\portal\reports.html" />
+    <Content Include="core\templates\core\portal\users.html" />
+    <Content Include="core\templates\core\portal\form_page.html" />
+    <Content Include="core\templates\core\portal\confirm_delete.html" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="core\" />
+    <Folder Include="core\management\" />
+    <Folder Include="core\management\commands\" />
+    <Folder Include="core\migrations\" />
+    <Folder Include="core\static\" />
+    <Folder Include="core\static\core\" />
+    <Folder Include="core\static\core\css\" />
+    <Folder Include="core\static\core\images\" />
+    <Folder Include="core\static\core\js\" />
+    <Folder Include="core\templates\" />
+    <Folder Include="core\templates\core\" />
+    <Folder Include="core\templates\core\auth\" />
+    <Folder Include="core\templates\core\layouts\" />
+    <Folder Include="core\templates\core\partials\" />
+    <Folder Include="core\templates\core\portal\" />
+    <Folder Include="core\templates\core\public\" />
+    <Folder Include="core\templatetags\" />
+    <Folder Include="kanto_kopi_websys\" />
+  </ItemGroup>
+  <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)\Python Tools\Microsoft.PythonTools.Django.targets" Condition="Exists('$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)\Python Tools\Microsoft.PythonTools.Django.targets')" />
+</Project>

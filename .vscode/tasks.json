@@ -1,0 +1,23 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run Dev Server",
+            "type": "shell",
+            "command": "python manage.py runserver 127.0.0.1:8000",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Migrations & Seed",
+            "type": "shell",
+            "command": "python manage.py migrate && python manage.py seed_kanto",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Tests",
+            "type": "shell",
+            "command": "python manage.py test",
+            "problemMatcher": []
+        }
+    ]
+}

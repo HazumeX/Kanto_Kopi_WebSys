@@ -1,0 +1,93 @@
+{% extends 'core/layouts/public.html' %}
+{% load kanto_tags %}
+
+{% block title %}Order {{ order.number }} — {{ shop.SHOP_NAME }}{% endblock %}
+
+{% block content %}
+<div id="orderTracker" class="dark-panel dark-panel-sm text-center"
+     data-status="{{ order.status }}"
+     data-poll-url="{% url 'order_status_json' order.code %}"
+     data-poll-seconds="{{ shop.ORDER_POLL_SECONDS }}">
+
+    <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8c857b;">
+        Order Tracker · {{ order.code }}
+    </div>
+    <h1 style="font-size:28px;font-weight:800;color:#ffffff;margin-top:4px;">Order {{ order.number }}</h1>
+    <p style="color:#d1cbc1;font-size:14px;margin-top:4px;">
+        {{ order.customer_name }} · {{ order.get_order_type_display }}
+    </p>
+
+    {% if order.status == 'Cancelled' %}
+    <div style="margin:24px 0;">
+        <span class="badge badge-danger badge-on-dark" style="font-size:12px;padding:8px 16px;">Cancelled</span>
+        <p style="color:#8c857b;font-size:13.5px;margin-top:12px;">
+            This order was cancelled. Feel free to place a new order from the menu.
+        </p>
+    </div>
+    {% else %}
+    <!-- 3-Step Visual Progress -->
+    <div class="stepper">
+        <div class="step {% if order.step > 1 %}done{% elif order.step == 1 %}current{% endif %}">
+            <div class="step-num">1</div>
+            <div class="step-title">Placed</div>
+            <div class="step-sub">Sent to staff</div>
+        </div>
+        <div class="step {% if order.step > 2 %}done{% elif order.step == 2 %}current{% endif %}">
+            <div class="step-num">2</div>
+            <div class="step-title">Confirmed</div>
+            <div class="step-sub">Pay at counter</div>
+        </div>
+        <div class="step {% if order.step == 3 %}done{% endif %}">
+            <div class="step-num">3</div>
+            <div class="step-title">Completed</div>
+            <div class="step-sub">Paid &amp; ready</div>
+        </div>
+    </div>
+
+    <div style="margin-bottom:24px;">
+        {% if order.status == 'Pending' %}
+            <span class="badge badge-amber badge-on-dark" style="padding:7px 15px;font-size:12px;">Waiting for Staff Confirmation</span>
+            <p style="color:#d1cbc1;font-size:13.5px;margin-top:10px;">
+                Our barista is reviewing your order. This page updates automatically.
+            </p>
+        {% elif order.status == 'Confirmed' %}
+            <span class="badge badge-sage badge-on-dark" style="padding:7px 15px;font-size:12px;">Confirmed — Proceed to Counter</span>
+            <p style="color:#ffffff;font-size:15px;font-weight:600;margin-top:10px;">
+                Please head to the counter to settle <span style="color:#81b29a;">{{ order.total_amount|peso }}</span>.
+            </p>
+        {% elif order.status == 'Completed' %}
+            <span class="badge badge-sky badge-on-dark" style="padding:7px 15px;font-size:12px;">Completed &amp; Paid</span>
+            <p style="color:#d1cbc1;font-size:13.5px;margin-top:10px;">
+                Payment received ({{ order.get_payment_method_display|default:"Counter" }}). Thank you for choosing Kanto Coffee!
+            </p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Order Summary -->
+    <div style="text-align:left;border-top:1px solid rgba(255,255,255,0.08);padding-top:20px;">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:#8c857b;font-weight:700;margin-bottom:12px;">
+            Order Summary
+        </div>
+        {% for item in order.items.all %}
+        <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px;">
+            <span>{{ item.quantity }}× {{ item.product_name }}</span>
+            <span class="mono" style="color:#81b29a;">{{ item.subtotal|peso }}</span>
+        </div>
+        {% endfor %}
+        {% if order.notes %}
+        <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#222222;font-size:12.5px;color:#d1cbc1;">
+            <strong style="color:#8c857b;">Note:</strong> {{ order.notes }}
+        </div>
+        {% endif %}
+        <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:800;margin-top:14px;border-top:1px dashed rgba(255,255,255,0.12);padding-top:12px;">
+            <span>Total</span>
+            <span class="mono" style="color:#81b29a;">{{ order.total_amount|peso }}</span>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:26px;">
+        <a href="{% url 'menu' %}" class="btn btn-beige">Order More Items</a>
+    </div>
+</div>
+{% endblock %}

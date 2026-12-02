@@ -1,0 +1,130 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}Staff Schedule — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}Staff Shift &amp; Weekly Roster{% endblock %}
+{% block page_subtitle %}<p>{{ days.0|date:"M d" }} – {{ days.6|date:"M d, Y" }} · Opening, Mid-Shift, and Closing coverage</p>{% endblock %}
+
+{% block content %}
+{% if is_admin %}
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Assign Staff Shift</h2>
+        <span class="panel-sub">Duplicate staff + date + shift assignments are automatically prevented</span>
+    </div>
+    {% if form.non_field_errors %}
+    <div class="alert alert-error" style="margin-bottom:14px;">{{ form.non_field_errors.0 }}</div>
+    {% endif %}
+    <form action="{% url 'schedule' %}" method="post" class="form-grid">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<span class="field-error">{{ field.errors.0 }}</span>{% endif %}
+        </div>
+        {% endfor %}
+        <div>
+            <button type="submit" class="btn btn-dark btn-block">{% icon 'plus' 14 %} Add Shift</button>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+<!-- Weekly Roster Calendar Grid -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Weekly Calendar</h2>
+        <div class="actions-row">
+            <a href="?week={{ prev_week }}" class="btn btn-ghost-light btn-sm">{% icon 'arrow-left' 14 %} Prev Week</a>
+            {% if not is_current_week %}
+            <a href="{% url 'schedule' %}" class="btn btn-dark btn-sm">This Week</a>
+            {% endif %}
+            <a href="?week={{ next_week }}" class="btn btn-ghost-light btn-sm">Next Week {% icon 'arrow-right' 14 %}</a>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="roster-grid">
+            <thead>
+                <tr>
+                    <th>Shift</th>
+                    {% for d in days %}
+                    <th class="{% if d == today %}is-today{% endif %}">
+                        {{ d|date:"D" }}
+                        <span class="day-num">{{ d|date:"M j" }}</span>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in grid %}
+                <tr>
+                    <td class="roster-shift-col">
+                        <strong style="font-size:13px;color:#161616;display:block;">{{ row.name }}</strong>
+                        <span class="muted" style="font-size:11px;">{{ row.hours }}</span>
+                    </td>
+                    {% for cell in row.cells %}
+                    <td class="roster-cell {% if cell.is_today %}is-today{% endif %}">
+                        {% for s in cell.items %}
+                        <div class="shift-chip {% if s.staff_id == request.user.pk %}is-me{% endif %}">
+                            <strong>{{ s.staff_name }}</strong>
+                            <span>{{ s.role }}</span>
+                            {% if s.notes %}<div style="font-size:10px;color:#6b655d;margin-top:2px;">{{ s.notes }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Detailed Shift List for This Week -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Shifts This Week</h2>
+        <span class="panel-sub">{{ week_shifts|length }} scheduled shift{{ week_shifts|length|pluralize }}</span>
+    </div>
+    <div class="table-wrap">
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Staff Member</th>
+                    <th>Role</th>
+                    <th>Shift</th>
+                    <th>Notes</th>
+                    {% if is_admin %}<th class="text-right">Actions</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in week_shifts %}
+                <tr>
+                    <td><strong>{{ s.date|date:"D, M d, Y" }}</strong></td>
+                    <td>{{ s.staff_name }}</td>
+                    <td>{{ s.role }}</td>
+                    <td><span class="badge badge-cream">{{ s.shift_name }}</span> <span class="muted">{{ s.shift_hours }}</span></td>
+                    <td class="muted">{{ s.notes|default:"—" }}</td>
+                    {% if is_admin %}
+                    <td class="text-right">
+                        <div class="actions-row">
+                            <a href="{% url 'schedule_edit' s.pk %}" class="btn btn-ghost-light btn-sm">Edit</a>
+                            <form action="{% url 'schedule_delete' s.pk %}" method="post" data-confirm="Remove this shift?">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-soft-danger btn-sm">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% empty %}
+                <tr><td colspan="{% if is_admin %}6{% else %}5{% endif %}" class="text-center muted" style="padding:24px;">No shifts scheduled for this week.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

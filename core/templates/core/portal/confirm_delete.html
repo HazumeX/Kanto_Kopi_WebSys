@@ -1,0 +1,31 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}{{ title }} — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<section class="card-panel" style="max-width:560px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;color:#b84a2d;">
+        {% icon 'alert' 24 %}
+        <h2 style="font-size:18px;color:#161616;">Confirm Permanent Deletion</h2>
+    </div>
+
+    <p style="font-size:14.5px;margin-bottom:10px;">
+        Are you sure you want to delete <strong>{{ object_name }}</strong>
+        {% if detail %}<span class="muted">({{ detail }})</span>{% endif %}?
+    </p>
+
+    {% if warning %}
+    <div class="alert alert-warning" style="margin:14px 0 22px;">
+        <span>{{ warning }}</span>
+    </div>
+    {% endif %}
+
+    <form method="post" style="display:flex;gap:10px;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">{% icon 'trash' 14 %} Yes, Delete</button>
+        <a href="{{ back_url }}" class="btn btn-ghost-light">Cancel</a>
+    </form>
+</section>
+{% endblock %}

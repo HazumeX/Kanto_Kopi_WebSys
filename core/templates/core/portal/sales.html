@@ -1,0 +1,162 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}Sales &amp; Revenue — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}Sales &amp; Revenue Ledger{% endblock %}
+{% block page_subtitle %}<p>Track annual cumulative revenue, monthly cycles, payment methods, and export records.</p>{% endblock %}
+
+{% block content %}
+<!-- Top Revenue Banner (Preserves original dark dual-card Annual & Monthly layout) -->
+<section class="kpi-grid kpi-grid-2">
+    <div class="kpi-card kpi-card-dark" style="padding:26px;">
+        <div class="kpi-label"><span>Annual Revenue ({% now "Y" %})</span>{% icon 'trend' 16 %}</div>
+        <div class="kpi-value sage mono" style="font-size:34px;">{{ annual_revenue|peso }}</div>
+        <div class="kpi-foot">Cumulative annual total · Never affected by monthly clears</div>
+    </div>
+
+    <div class="kpi-card kpi-card-dark" style="padding:26px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+            <div>
+                <div class="kpi-label"><span>Monthly Sales Cycle</span></div>
+                <div class="kpi-value amber mono" style="font-size:34px;margin-top:6px;">{{ period_revenue|peso }}</div>
+            </div>
+            <form action="{% url 'sales_reset' %}" method="post"
+                  data-confirm="Reset monthly sales and clear the current transaction history view? Annual totals remain intact.">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">Reset Monthly</button>
+            </form>
+        </div>
+        <div class="kpi-foot">
+            {% if last_reset %}
+                Last reset on {{ last_reset.reset_at|date:"M d, Y h:i A" }} by {{ last_reset.reset_by|display_name }}
+            {% else %}
+                Active period: Current calendar month
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- Secondary KPIs & Payment Breakdown -->
+<section class="kpi-grid kpi-grid-3">
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Today's Sales</span>{% icon 'wallet' 15 %}</div>
+        <div class="kpi-value forest mono">{{ today_total|peso }}</div>
+        <div class="kpi-foot">Completed today</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Orders in Cycle</span>{% icon 'receipt' 15 %}</div>
+        <div class="kpi-value mono">{{ period_count }}</div>
+        <div class="kpi-foot">Completed transactions</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Average Ticket</span>{% icon 'sales' 15 %}</div>
+        <div class="kpi-value mono">{{ avg_ticket|peso }}</div>
+        <div class="kpi-foot">Per completed order</div>
+    </div>
+</section>
+
+{% if by_method %}
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Payment Method Breakdown (Current Cycle)</h2>
+        <div class="actions-row">
+            <a href="{% url 'pos' %}" class="btn btn-dark btn-sm">{% icon 'pos' 14 %} New Counter Sale</a>
+            <a href="{% url 'sales_export' %}?scope=period" class="btn btn-ghost-light btn-sm">{% icon 'download' 14 %} Export Cycle CSV</a>
+            <a href="{% url 'sales_export' %}?scope=all" class="btn btn-ghost-light btn-sm">{% icon 'download' 14 %} Export All CSV</a>
+        </div>
+    </div>
+    <div class="meter-list">
+        {% for row in by_method %}
+        <div class="meter-row">
+            <div class="meter-head">
+                <span>{{ row.label }} <span class="muted">({{ row.count }} order{{ row.count|pluralize }})</span></span>
+                <span class="mono">{{ row.total|peso }} · {{ row.pct }}%</span>
+            </div>
+            <div class="meter-track"><div class="meter-bar meter-bar-sage" style="width:{{ row.pct }}%;"></div></div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- Transaction History -->
+<section class="card-panel">
+    <div class="panel-head">
+        <div>
+            <h2>Transaction History</h2>
+            <div class="panel-sub">Completed orders in the current active monthly cycle</div>
+        </div>
+        <form method="get" class="filter-bar">
+            <input type="search" name="q" value="{{ q }}" class="input" placeholder="Search customer, code, item…">
+            <select name="source" class="input" onchange="this.form.submit()">
+                <option value="">All sources</option>
+                {% for value, label in sources %}
+                <option value="{{ value }}" {% if source == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-dark btn-sm">Filter</button>
+            {% if q or source %}<a href="{% url 'sales' %}" class="btn btn-ghost-light btn-sm">Clear</a>{% endif %}
+        </form>
+    </div>
+
+    <div class="table-wrap">
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Customer</th>
+                    <th>Items</th>
+                    <th>Source / Payment</th>
+                    <th>Completed</th>
+                    <th class="text-right">Total</th>
+                    <th class="text-right">Receipt</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in page %}
+                <tr>
+                    <td>
+                        <strong>{{ o.number }}</strong>
+                        <div class="muted" style="font-size:11px;">{{ o.code }}</div>
+                    </td>
+                    <td>
+                        <strong>{{ o.customer_name }}</strong>
+                        <div class="muted">{{ o.get_order_type_display }}</div>
+                    </td>
+                    <td class="muted">
+                        {% for i in o.items.all %}
+                            <div>{{ i.quantity }}× {{ i.product_name }}</div>
+                        {% endfor %}
+                    </td>
+                    <td>
+                        <span class="badge badge-cream">{{ o.get_source_display }}</span>
+                        {% if o.payment_method %}<span class="badge badge-sage">{{ o.get_payment_method_display }}</span>{% endif %}
+                    </td>
+                    <td class="muted">{{ o.completed_at|date:"M d, Y h:i A" }}</td>
+                    <td class="text-right mono"><strong>{{ o.total_amount|peso }}</strong></td>
+                    <td class="text-right">
+                        <a href="{% url 'receipt' o.code %}?next={% url 'sales' %}" class="btn btn-ghost-light btn-sm">{% icon 'receipt' 13 %} Print</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center muted" style="padding:26px;">No transactions recorded in this monthly period.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page.paginator.num_pages > 1 %}
+    <div class="pagination">
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }} ({{ page.paginator.count }} transactions)</span>
+        <div class="actions-row">
+            {% if page.has_previous %}
+            <a href="?page={{ page.previous_page_number }}&q={{ q }}&source={{ source }}" class="btn btn-ghost-light btn-sm">Previous</a>
+            {% endif %}
+            {% if page.has_next %}
+            <a href="?page={{ page.next_page_number }}&q={{ q }}&source={{ source }}" class="btn btn-dark btn-sm">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

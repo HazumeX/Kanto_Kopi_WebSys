@@ -1,0 +1,37 @@
+{% extends 'core/layouts/base.html' %}
+{% load kanto_tags %}
+
+{% block body_class %}public-body{% endblock %}
+
+{% block body %}
+<header class="top-navbar">
+    <a href="{% url 'menu' %}" class="nav-brand">
+        {% icon 'coffee' 20 %}
+        <span>KANTO</span> COFFEE
+    </a>
+
+    <div class="nav-actions">
+        {% block nav_extra %}{% endblock %}
+        <a href="{% url 'cart' %}" class="pill-btn">
+            {% icon 'cart' 15 %}
+            Cart
+            <span class="cart-badge" data-cart-badge {% if not cart_count %}style="display:none;"{% endif %}>{{ cart_count }}</span>
+        </a>
+        {% if request.user.is_authenticated %}
+        <a href="{% url 'dashboard' %}" class="pill-btn pill-btn-dark">
+            {% icon 'user' 15 %}
+            Portal
+        </a>
+        {% else %}
+        <a href="{% url 'login' %}" class="pill-btn pill-btn-dark">
+            Staff Sign In
+        </a>
+        {% endif %}
+    </div>
+</header>
+
+<main class="public-wrap">
+    {% include 'core/partials/messages.html' with on_dark=True %}
+    {% block content %}{% endblock %}
+</main>
+{% endblock %}

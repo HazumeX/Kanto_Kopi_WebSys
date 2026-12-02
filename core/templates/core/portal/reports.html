@@ -1,0 +1,195 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}Reports &amp; Analytics — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}Reports &amp; Analytics{% endblock %}
+{% block page_subtitle %}<p>{{ start|date:"M d, Y" }} to {{ end|date:"M d, Y" }} · Performance insights</p>{% endblock %}
+
+{% block content %}
+<!-- Date Range Filter -->
+<section class="card-panel">
+    <form method="get" class="toolbar">
+        <div class="filter-bar">
+            <div class="field">
+                <label>Start Date</label>
+                <input type="date" name="start" value="{{ start|date:'Y-m-d' }}" class="input">
+            </div>
+            <div class="field">
+                <label>End Date</label>
+                <input type="date" name="end" value="{{ end|date:'Y-m-d' }}" class="input">
+            </div>
+            <div style="align-self:flex-end;">
+                <button type="submit" class="btn btn-dark">Apply Range</button>
+            </div>
+        </div>
+        <a href="{% url 'sales_export' %}?scope=all" class="btn btn-ghost-light btn-sm">{% icon 'download' 14 %} Download Sales CSV</a>
+    </form>
+</section>
+
+<!-- KPI Row -->
+<section class="kpi-grid">
+    <div class="kpi-card kpi-card-dark">
+        <div class="kpi-label"><span>Period Revenue</span>{% icon 'wallet' 16 %}</div>
+        <div class="kpi-value sage mono">{{ revenue|peso }}</div>
+        <div class="kpi-foot">{{ order_count }} completed order{{ order_count|pluralize }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Average Order</span>{% icon 'trend' 16 %}</div>
+        <div class="kpi-value forest mono">{{ avg_order|peso }}</div>
+        <div class="kpi-foot">Revenue per ticket</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Units Sold</span>{% icon 'coffee' 16 %}</div>
+        <div class="kpi-value mono">{{ items_sold }}</div>
+        <div class="kpi-foot">{{ cancelled }} cancelled order{{ cancelled|pluralize }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Low Stock Items</span>{% icon 'alert' 16 %}</div>
+        <div class="kpi-value {% if low_stock %}danger{% else %}forest{% endif %} mono">{{ low_stock|length }}</div>
+        <div class="kpi-foot">Items needing attention</div>
+    </div>
+</section>
+
+<!-- Daily Revenue Chart -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Daily Revenue</h2>
+        <span class="panel-sub">{{ daily|length }} day window</span>
+    </div>
+    <div class="bar-chart" style="overflow-x:auto;">
+        {% for d in daily %}
+        <div class="bar-col" title="{{ d.day|date:'M d, Y' }}: {{ d.total|peso }} ({{ d.count }} orders)">
+            <div class="bar-val mono">{% if d.total and daily|length <= 14 %}{{ d.total|peso:0 }}{% endif %}</div>
+            <div class="bar-track">
+                <div class="bar-fill bar-fill-sage" style="height:{{ d.pct|default:2 }}%;"></div>
+            </div>
+            <div class="bar-lbl">{{ d.day|date:"M j" }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- Category Breakdown + Channel Comparison -->
+<div class="split-even">
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>Revenue by Category</h2>
+        </div>
+        {% if by_category %}
+        <div class="meter-list">
+            {% for row in by_category %}
+            <div class="meter-row">
+                <div class="meter-head">
+                    <span>{{ row.name }} <span class="muted">({{ row.qty }} sold)</span></span>
+                    <span class="mono">{{ row.revenue|peso }} · {{ row.pct }}%</span>
+                </div>
+                <div class="meter-track"><div class="meter-bar" style="width:{{ row.pct }}%;"></div></div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted text-center" style="padding:20px 0;">No category revenue data in this range.</p>
+        {% endif %}
+    </section>
+
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>Sales Channels</h2>
+            <span class="panel-sub">Online menu vs Counter POS</span>
+        </div>
+        <div class="kpi-grid kpi-grid-2">
+            <div style="background:#faf8f4;border-radius:12px;padding:18px;border:1px solid #eee9df;">
+                <div class="kpi-label">Online Menu</div>
+                <div class="kpi-value forest mono" style="font-size:22px;margin-top:6px;">{{ online.total|default:0|peso }}</div>
+                <div class="muted" style="margin-top:4px;">{{ online.n|default:0 }} orders</div>
+            </div>
+            <div style="background:#faf8f4;border-radius:12px;padding:18px;border:1px solid #eee9df;">
+                <div class="kpi-label">Counter / POS</div>
+                <div class="kpi-value mono" style="font-size:22px;margin-top:6px;">{{ counter.total|default:0|peso }}</div>
+                <div class="muted" style="margin-top:4px;">{{ counter.n|default:0 }} orders</div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Peak Hours Chart -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Busiest Hours (6 AM – 10 PM)</h2>
+        <span class="panel-sub">Completed orders by hour of day</span>
+    </div>
+    <div class="bar-chart" style="height:140px;">
+        {% for h in hourly %}
+        <div class="bar-col" title="{{ h.label }}: {{ h.count }} orders">
+            <div class="bar-val mono">{% if h.count %}{{ h.count }}{% endif %}</div>
+            <div class="bar-track">
+                <div class="bar-fill bar-fill-amber" style="height:{{ h.pct|default:2 }}%;"></div>
+            </div>
+            <div class="bar-lbl">{{ h.label }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- Top Products + Low Stock -->
+<div class="split-even">
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>Best-Selling Menu Items</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th class="text-right">Units Sold</th>
+                        <th class="text-right">Revenue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in top_products %}
+                    <tr>
+                        <td><strong>{{ item.product_name }}</strong></td>
+                        <td class="text-right mono">{{ item.qty }}</td>
+                        <td class="text-right mono"><strong>{{ item.revenue|peso }}</strong></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" class="text-center muted">No sales recorded in this date range.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>Low Stock Overview</h2>
+            <a href="{% url 'inventory' %}?status=low" class="btn btn-ghost-light btn-sm">Restock</a>
+        </div>
+        <div class="table-wrap">
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th class="text-right">Stock</th>
+                        <th class="text-right">Threshold</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in low_stock %}
+                    <tr>
+                        <td><strong>{{ item.name }}</strong></td>
+                        <td class="muted">{{ item.category.name }}</td>
+                        <td class="text-right"><span class="badge badge-danger">{{ item.stock_quantity }}</span></td>
+                        <td class="text-right muted">{{ item.low_stock_threshold }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center" style="color:#2d5a43;font-weight:600;">All inventory stock levels are healthy!</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

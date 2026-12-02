@@ -1,0 +1,80 @@
+{% extends 'core/layouts/base.html' %}
+{% load kanto_tags %}
+
+{% block body_class %}portal-body{% endblock %}
+
+{% block body %}
+<div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+<!-- Minimalist Dark Sidebar -->
+<aside id="portalSidebar" class="sidebar" aria-label="Portal Navigation">
+    <div>
+        <div class="brand-container">
+            <div>
+                <a href="{% url 'dashboard' %}" class="brand-title">
+                    KANTO
+                    <span>{% if is_admin %}COFFEE{% else %}STAFF{% endif %}</span>
+                </a>
+                <span class="brand-tag">{% if is_admin %}Admin &amp; Operations{% else %}Staff Portal{% endif %}</span>
+            </div>
+        </div>
+
+        <div class="welcome-label">Welcome, {{ request.user|display_name }}</div>
+
+        <nav class="nav-grid">
+            {% for item in nav_items %}
+            <a href="{% url item.url_name %}" class="nav-card {% if item.active %}active{% endif %}">
+                {% if item.badge %}<span class="nav-badge">{{ item.badge }}</span>{% endif %}
+                {% icon item.icon 22 %}
+                <span>{{ item.label }}</span>
+            </a>
+            {% endfor %}
+        </nav>
+    </div>
+
+    <div class="sidebar-footer">
+        <div class="tools-heading">System Tools</div>
+        <a href="{% url 'menu' %}" target="_blank" rel="noopener" class="sidebar-link">
+            {% icon 'external' 15 %}
+            Customer Menu
+        </a>
+        <form action="{% url 'logout' %}" method="post">
+            {% csrf_token %}
+            <button type="submit" class="logout-btn">
+                {% icon 'logout' 15 %}
+                Log Out
+            </button>
+        </form>
+    </div>
+</aside>
+
+<!-- Warm Beige Workspace -->
+<main class="main-content">
+    <header class="portal-topbar">
+        <div style="display:flex;align-items:center;gap:14px;">
+            <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Open menu">
+                {% icon 'menu' 20 %}
+            </button>
+            <div class="page-title-block">
+                <h1>{% block page_title %}Overview{% endblock %}</h1>
+                {% block page_subtitle %}{% endblock %}
+            </div>
+        </div>
+
+        <div class="profile-pill">
+            <div class="profile-avatar">{{ request.user|initials }}</div>
+            <div class="profile-info">
+                <div class="name">{{ request.user|display_name|upper }}</div>
+                <div class="role">
+                    {% if is_admin %}Administrator{% else %}{{ request.user.profile.position|default:"Staff Member" }}{% endif %}
+                </div>
+            </div>
+            <div class="status-dot" title="Online"></div>
+        </div>
+    </header>
+
+    {% include 'core/partials/messages.html' %}
+
+    {% block content %}{% endblock %}
+</main>
+{% endblock %}

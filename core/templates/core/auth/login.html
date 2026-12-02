@@ -1,0 +1,68 @@
+{% extends 'core/layouts/base.html' %}
+{% load kanto_tags %}
+
+{% block title %}Sign In — {{ shop.SHOP_NAME }}{% endblock %}
+{% block body_class %}login-body{% endblock %}
+
+{% block body %}
+<div class="login-card">
+    <div class="brand-container" style="justify-content:center;margin-bottom:28px;">
+        <div>
+            <div class="brand-title" style="font-size:32px;">
+                KANTO
+                <span>COFFEE</span>
+            </div>
+            <div class="brand-tag" style="margin-top:10px;">Control &amp; Staff Portal</div>
+        </div>
+    </div>
+
+    {% include 'core/partials/messages.html' with on_dark=True %}
+
+    {% if error %}
+    <div class="alert alert-error alert-on-dark" style="margin-bottom:18px;text-align:left;">
+        <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form action="{% url 'login' %}" method="post" style="display:flex;flex-direction:column;gap:18px;text-align:left;">
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+        <div class="field field-dark">
+            <label for="id_username">Username</label>
+            <div class="input-icon-wrap">
+                {% icon 'user' 17 %}
+                <input type="text" name="username" id="id_username" class="input input-dark"
+                       value="{{ username }}" placeholder="Enter username" required autofocus>
+            </div>
+        </div>
+
+        <div class="field field-dark">
+            <label for="id_password">Password</label>
+            <div class="input-icon-wrap">
+                {% icon 'lock' 17 %}
+                <input type="password" name="password" id="id_password" class="input input-dark"
+                       placeholder="Enter password" required>
+                <button type="button" class="toggle-pass" data-toggle-password="id_password" aria-label="Show password">
+                    {% icon 'eye' 17 %}
+                </button>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-beige btn-lg btn-block" style="margin-top:6px;">
+            Sign In
+        </button>
+    </form>
+
+    <div style="margin-top:22px;">
+        <a href="{% url 'menu' %}" class="btn btn-ghost-dark btn-sm btn-block">
+            {% icon 'arrow-left' 14 %}
+            Back to Customer Menu
+        </a>
+    </div>
+
+    <div style="font-size:11px;color:#5c5852;margin-top:24px;letter-spacing:0.5px;">
+        Authorized Personnel Only • Kanto Coffee Operations
+    </div>
+</div>
+{% endblock %}

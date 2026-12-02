@@ -1,0 +1,200 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}Admin Dashboard — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}Control Hub Overview{% endblock %}
+{% block page_subtitle %}<p>{{ today|date:"l, F j, Y" }} · Live operations snapshot</p>{% endblock %}
+
+{% block content %}
+<!-- KPI Strip -->
+<section class="kpi-grid">
+    <div class="kpi-card kpi-card-dark">
+        <div class="kpi-label"><span>Today's Revenue</span>{% icon 'wallet' 16 %}</div>
+        <div class="kpi-value sage mono">{{ today_revenue|peso }}</div>
+        <div class="kpi-foot">{{ today_count }} completed order{{ today_count|pluralize }} today</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Active Period Sales</span>{% icon 'trend' 16 %}</div>
+        <div class="kpi-value forest mono">{{ period_revenue|peso }}</div>
+        <div class="kpi-foot"><a href="{% url 'sales' %}" style="font-weight:700;text-decoration:underline;">View sales ledger →</a></div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Open Queue</span>{% icon 'orders' 16 %}</div>
+        <div class="kpi-value {% if pending_total %}amber{% endif %} mono">{{ pending_total|add:confirmed_total }}</div>
+        <div class="kpi-foot">{{ pending_total }} pending · {{ confirmed_total }} awaiting payment</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-label"><span>Low Stock Alerts</span>{% icon 'alert' 16 %}</div>
+        <div class="kpi-value {% if low_stock_count %}danger{% else %}forest{% endif %} mono">{{ low_stock_count }}</div>
+        <div class="kpi-foot"><a href="{% url 'inventory' %}?status=low" style="font-weight:700;text-decoration:underline;">Manage stock →</a></div>
+    </div>
+</section>
+
+<!-- 7-Day Revenue + Open Orders -->
+<div class="split-2">
+    <section class="card-panel">
+        <div class="panel-head">
+            <div>
+                <h2>7-Day Revenue Trend</h2>
+                <div class="panel-sub">Total past 7 days: <strong class="mono">{{ week_total|peso }}</strong></div>
+            </div>
+            <a href="{% url 'reports' %}" class="btn btn-ghost-light btn-sm">Full Reports</a>
+        </div>
+
+        <div class="bar-chart">
+            {% for d in week %}
+            <div class="bar-col" title="{{ d.day|date:'M d' }}: {{ d.total|peso }} ({{ d.count }} orders)">
+                <div class="bar-val mono">{% if d.total %}{{ d.total|peso:0 }}{% else %}—{% endif %}</div>
+                <div class="bar-track">
+                    <div class="bar-fill {% if d.day == today %}bar-fill-sage{% endif %}" style="height:{{ d.pct|default:2 }}%;"></div>
+                </div>
+                <div class="bar-lbl">{{ d.day|date:"D" }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>Live Order Queue</h2>
+            <a href="{% url 'orders' %}" class="btn btn-dark btn-sm">Open Queue</a>
+        </div>
+
+        {% if open_orders %}
+        <div style="display:flex;flex-direction:column;gap:10px;">
+            {% for o in open_orders %}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;background:#faf8f4;border-radius:10px;border:1px solid #efeae1;">
+                <div>
+                    <strong>{{ o.number }}</strong> · {{ o.customer_name }}
+                    <div class="muted">{{ o.item_count }} item{{ o.item_count|pluralize }} · {{ o.total_amount|peso }}</div>
+                </div>
+                <span class="badge {% if o.status == 'Pending' %}badge-amber{% else %}badge-sage{% endif %}">{{ o.status }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted" style="padding:26px 0;text-align:center;">All caught up — no pending orders right now.</p>
+        {% endif %}
+    </section>
+</div>
+
+<!-- Low Stock + Today's Shifts + Top Today -->
+<div class="split-even">
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>Low Stock Warnings</h2>
+            <a href="{% url 'inventory' %}" class="btn btn-ghost-light btn-sm">Inventory</a>
+        </div>
+        <div class="table-wrap">
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th class="text-right">Left</th>
+                        <th class="text-right">Quick +10</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in low_stock %}
+                    <tr>
+                        <td><strong>{{ item.name }}</strong></td>
+                        <td class="muted">{{ item.category.name }}</td>
+                        <td class="text-right">
+                            <span class="badge badge-danger">{{ item.stock_quantity }} / {{ item.low_stock_threshold }}</span>
+                        </td>
+                        <td class="text-right">
+                            <form action="{% url 'stock_adjust' item.pk %}" method="post" style="display:inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="direction" value="in">
+                                <input type="hidden" name="amount" value="10">
+                                <input type="hidden" name="note" value="Quick restock from dashboard">
+                                <input type="hidden" name="next" value="{% url 'dashboard' %}">
+                                <button type="submit" class="btn btn-dark btn-sm">+10</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center" style="color:#2d5a43;font-weight:600;">All stock levels are healthy!</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card-panel">
+        <div class="panel-head">
+            <h2>On Duty Today</h2>
+            <a href="{% url 'schedule' %}" class="btn btn-ghost-light btn-sm">Weekly Roster</a>
+        </div>
+        <div class="table-wrap">
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Staff</th>
+                        <th>Role</th>
+                        <th>Shift</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in today_shifts %}
+                    <tr>
+                        <td><strong>{{ s.staff_name }}</strong></td>
+                        <td>{{ s.role }}</td>
+                        <td><span class="badge badge-cream">{{ s.shift_name }}</span> <span class="muted">{{ s.shift_hours }}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" class="text-center muted">No shifts scheduled for today.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<!-- Recent Orders -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Recent Orders</h2>
+        <div class="actions-row">
+            <a href="{% url 'pos' %}" class="btn btn-dark btn-sm">{% icon 'pos' 14 %} Counter POS</a>
+            <a href="{% url 'sales' %}" class="btn btn-ghost-light btn-sm">All Sales</a>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Customer</th>
+                    <th>Items</th>
+                    <th>Source</th>
+                    <th>Status</th>
+                    <th class="text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in recent_orders %}
+                <tr>
+                    <td><strong>{{ o.number }}</strong></td>
+                    <td>{{ o.customer_name }}</td>
+                    <td class="muted">{% for i in o.items.all %}{{ i.quantity }}× {{ i.product_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                    <td><span class="badge badge-cream">{{ o.get_source_display }}</span></td>
+                    <td>
+                        <span class="badge {% if o.status == 'Completed' %}badge-sage{% elif o.status == 'Confirmed' %}badge-sky{% elif o.status == 'Pending' %}badge-amber{% else %}badge-danger{% endif %}">
+                            {{ o.status }}
+                        </span>
+                    </td>
+                    <td class="text-right mono"><strong>{{ o.total_amount|peso }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center muted">No orders recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

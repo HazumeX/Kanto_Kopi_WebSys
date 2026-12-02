@@ -1,0 +1,97 @@
+{% extends 'core/layouts/portal.html' %}
+{% load kanto_tags %}
+
+{% block title %}Users &amp; Staff — {{ shop.SHOP_NAME }}{% endblock %}
+{% block page_title %}User &amp; Staff Accounts{% endblock %}
+{% block page_subtitle %}<p>Create, edit, or deactivate administrator and employee portal accounts.</p>{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <button type="button" class="btn btn-dark" data-toggle-panel="createUserPanel">{% icon 'plus' 15 %} Register Account</button>
+    <form method="get" class="filter-bar">
+        <input type="search" name="q" value="{{ q }}" class="input" placeholder="Search username, name, email…">
+        <button type="submit" class="btn btn-dark btn-sm">Search</button>
+        {% if q %}<a href="{% url 'users' %}" class="btn btn-ghost-light btn-sm">Clear</a>{% endif %}
+    </form>
+</div>
+
+<!-- Register Account Collapsible Drawer -->
+<section id="createUserPanel" class="card-panel drawer-panel {% if open_panel %}open{% endif %}">
+    <div class="panel-head">
+        <h2>Register New Admin or Employee Account</h2>
+        <button type="button" class="btn btn-ghost-light btn-sm" data-toggle-panel="createUserPanel">{% icon 'x' 14 %} Close</button>
+    </div>
+    <form action="{% url 'users' %}" method="post" class="form-grid">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<span class="field-error">{{ field.errors.0 }}</span>{% endif %}
+        </div>
+        {% endfor %}
+        <div class="span-full" style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-dark">{% icon 'plus' 14 %} Create Account</button>
+        </div>
+    </form>
+</section>
+
+<!-- Registered Accounts Table -->
+<section class="card-panel">
+    <div class="panel-head">
+        <h2>Registered System Accounts</h2>
+        <span class="panel-sub">{{ accounts|length }} account{{ accounts|length|pluralize }}</span>
+    </div>
+
+    <div class="table-wrap">
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th>Account</th>
+                    <th>Email</th>
+                    <th>Position</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th class="text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in accounts %}
+                <tr>
+                    <td>
+                        <strong>{{ u|display_name }}</strong>
+                        <div class="muted">@{{ u.username }}</div>
+                    </td>
+                    <td class="muted">{{ u.email|default:"—" }}</td>
+                    <td>{{ u.profile.position|default:"—" }}</td>
+                    <td>
+                        {% if u.profile.role == 'ADMIN' or u.is_superuser %}
+                            <span class="badge badge-dark">Admin</span>
+                        {% else %}
+                            <span class="badge badge-cream">Employee</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.is_active %}
+                            <span class="badge badge-sage">Active</span>
+                        {% else %}
+                            <span class="badge badge-danger">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-right">
+                        <div class="actions-row">
+                            <a href="{% url 'user_edit' u.pk %}" class="btn btn-ghost-light btn-sm">Edit</a>
+                            {% if u.pk != request.user.pk %}
+                            <a href="{% url 'user_delete' u.pk %}" class="btn btn-soft-danger btn-sm">Delete</a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center muted" style="padding:24px;">No accounts matched your search.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

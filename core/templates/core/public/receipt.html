@@ -1,0 +1,67 @@
+{% extends 'core/layouts/base.html' %}
+{% load kanto_tags %}
+
+{% block title %}Receipt {{ order.number }} — {{ shop.SHOP_NAME }}{% endblock %}
+{% block body_class %}receipt-body{% endblock %}
+
+{% block body %}
+<div class="no-print" {% if autoprint %}data-autoprint="1"{% endif %} style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+    <button type="button" onclick="window.print()" class="btn btn-beige">
+        {% icon 'print' 15 %}
+        Print Receipt
+    </button>
+    <a href="{{ back_url }}" class="btn btn-ghost-dark">
+        {% icon 'arrow-left' 14 %}
+        {{ back_label }}
+    </a>
+</div>
+
+<div class="receipt-paper">
+    <div class="text-center">
+        <div style="font-size:20px;font-weight:300;letter-spacing:3px;">KANTO <strong style="font-weight:800;">COFFEE</strong></div>
+        <div style="font-size:11px;color:#6b655d;letter-spacing:1.2px;text-transform:uppercase;margin-top:2px;">Official Order Slip</div>
+    </div>
+
+    <hr class="receipt-divider">
+
+    <div class="receipt-row"><span class="muted">Order #</span><strong>{{ order.number }} ({{ order.code }})</strong></div>
+    <div class="receipt-row"><span class="muted">Date</span><span>{{ order.completed_at|default:order.created_at|date:"M d, Y h:i A" }}</span></div>
+    <div class="receipt-row"><span class="muted">Customer</span><span>{{ order.customer_name }}</span></div>
+    <div class="receipt-row"><span class="muted">Type</span><span>{{ order.get_order_type_display }} · {{ order.get_source_display }}</span></div>
+    {% if order.handled_by %}
+    <div class="receipt-row"><span class="muted">Cashier</span><span>{{ order.handled_by|display_name }}</span></div>
+    {% endif %}
+
+    <hr class="receipt-divider">
+
+    {% for item in order.items.all %}
+    <div class="receipt-row">
+        <div>
+            <strong>{{ item.quantity }}× {{ item.product_name }}</strong>
+            <div style="font-size:11px;color:#6b655d;">@ {{ item.price|peso }}</div>
+        </div>
+        <span class="mono" style="font-weight:700;">{{ item.subtotal|peso }}</span>
+    </div>
+    {% endfor %}
+
+    <hr class="receipt-divider">
+
+    <div class="receipt-row" style="font-size:16px;font-weight:800;">
+        <span>TOTAL</span>
+        <span class="mono">{{ order.total_amount|peso }}</span>
+    </div>
+    {% if order.payment_method %}
+    <div class="receipt-row"><span class="muted">Payment</span><span>{{ order.get_payment_method_display }}</span></div>
+    {% endif %}
+    {% if order.amount_tendered is not None %}
+    <div class="receipt-row"><span class="muted">Tendered</span><span class="mono">{{ order.amount_tendered|peso }}</span></div>
+    <div class="receipt-row"><span class="muted">Change</span><span class="mono">{{ order.change_due|peso }}</span></div>
+    {% endif %}
+
+    <hr class="receipt-divider">
+
+    <div class="text-center" style="font-size:11.5px;color:#6b655d;">
+        Thank you for brewing with Kanto Coffee!
+    </div>
+</div>
+{% endblock %}

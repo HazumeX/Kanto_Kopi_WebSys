@@ -1,0 +1,129 @@
+{% extends 'core/layouts/public.html' %}
+{% load kanto_tags %}
+
+{% block title %}Your Cart — {{ shop.SHOP_NAME }}{% endblock %}
+
+{% block content %}
+<div style="max-width:780px;margin:0 auto 18px;display:flex;justify-content:space-between;align-items:center;">
+    <a href="{% url 'menu' %}" class="btn btn-ghost-dark btn-sm">
+        {% icon 'arrow-left' 15 %}
+        Back to Menu
+    </a>
+    <span style="font-size:12px;color:#8c857b;text-transform:uppercase;letter-spacing:1.4px;font-weight:700;">
+        Pay at Counter
+    </span>
+</div>
+
+<div class="dark-panel">
+    <div class="panel-head" style="margin-bottom:20px;">
+        <h1 style="font-size:22px;color:#ffffff;font-weight:700;">Your Cart</h1>
+        {% if lines %}
+        <span class="badge badge-sage badge-on-dark">{{ cart_count }} item{{ cart_count|pluralize }}</span>
+        {% endif %}
+    </div>
+
+    {% if lines %}
+    {% if has_stock_issue %}
+    <div class="alert alert-error alert-on-dark" style="margin-bottom:16px;">
+        <span>One or more items exceed available stock. Please adjust quantities before placing your order.</span>
+    </div>
+    {% endif %}
+
+    <div class="table-wrap">
+        <table class="styled-table table-dark">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Price</th>
+                    <th>Qty</th>
+                    <th class="text-right">Subtotal</th>
+                    <th class="text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in lines %}
+                <tr>
+                    <td>
+                        <div class="item-cell">
+                            <img src="{{ line.product.image_url }}" alt="{{ line.product.name }}" class="thumb" style="background:#262626;">
+                            <div>
+                                <strong>{{ line.product.name }}</strong>
+                                {% if line.exceeds_stock %}
+                                <div style="font-size:11px;color:#e07a5f;font-weight:700;">Only {{ line.product.stock_quantity }} left in stock</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="mono">{{ line.product.price|peso }}</td>
+                    <td>
+                        <form action="{% url 'cart_update' line.product.pk %}" method="post" data-cart-qty>
+                            {% csrf_token %}
+                            <div class="qty-stepper qty-stepper-dark">
+                                <button type="button" data-step="-1" aria-label="Decrease">−</button>
+                                <input type="number" name="quantity" value="{{ line.quantity }}" min="1" max="{{ line.product.stock_quantity }}">
+                                <button type="button" data-step="1" aria-label="Increase">+</button>
+                            </div>
+                        </form>
+                    </td>
+                    <td class="text-right mono" data-line-subtotal style="font-weight:700;color:#81b29a;">{{ line.subtotal|peso }}</td>
+                    <td class="text-right">
+                        <form action="{% url 'cart_remove' line.product.pk %}" method="post" style="display:inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-soft-danger btn-sm">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:22px;padding-top:20px;border-top:1px solid rgba(255,255,255,0.08);">
+        <span style="font-size:15px;font-weight:600;color:#8c857b;">Total Amount</span>
+        <span data-cart-total class="mono" style="font-size:26px;font-weight:800;color:#81b29a;">{{ total|peso }}</span>
+    </div>
+
+    <form action="{% url 'checkout' %}" method="post" style="margin-top:24px;display:flex;flex-direction:column;gap:16px;">
+        {% csrf_token %}
+        <div class="form-grid">
+            <div class="field field-dark">
+                <label for="{{ form.customer_name.id_for_label }}">{{ form.customer_name.label }}</label>
+                <input type="text" name="customer_name" id="{{ form.customer_name.id_for_label }}"
+                       value="{{ form.customer_name.value|default:'' }}"
+                       placeholder="e.g. Juan Dela Cruz / Table 3" class="input input-dark" required>
+                {% if form.customer_name.errors %}<span class="field-error">{{ form.customer_name.errors.0 }}</span>{% endif %}
+            </div>
+
+            <div class="field field-dark">
+                <label>Order Type</label>
+                <div class="segmented">
+                    {% for value, label in form.order_type.field.choices %}
+                    <label>
+                        <input type="radio" name="order_type" value="{{ value }}"
+                               {% if form.order_type.value == value or not form.order_type.value and value == 'DINE_IN' %}checked{% endif %}>
+                        <span>{{ label }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="field field-dark">
+            <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }} (Optional)</label>
+            <input type="text" name="notes" id="{{ form.notes.id_for_label }}"
+                   value="{{ form.notes.value|default:'' }}"
+                   placeholder="e.g. Less ice, extra hot, no onions" class="input input-dark">
+        </div>
+
+        <button type="submit" class="btn btn-beige btn-lg btn-block" {% if has_stock_issue %}disabled{% endif %}>
+            Make Order · <span data-cart-total>{{ total|peso }}</span>
+        </button>
+    </form>
+    {% else %}
+    <div class="text-center" style="padding:36px 10px;">
+        <p style="color:#8c857b;margin-bottom:18px;font-size:15px;">Your cart is empty right now.</p>
+        <a href="{% url 'menu' %}" class="btn btn-beige">Browse Menu</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
